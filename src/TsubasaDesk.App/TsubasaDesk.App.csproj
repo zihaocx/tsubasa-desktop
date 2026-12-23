@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TsubasaDesk</AssemblyName>
+    <RootNamespace>TsubasaDesk.App</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Tsubasa Desk</Product>
+    <AssemblyTitle>Tsubasa Desk</AssemblyTitle>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Product artwork is embedded in the WPF assembly for the UI and window icon. -->
+    <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\logo.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\TsubasaDesk.Core\TsubasaDesk.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Keep the upstream binary as a separate, verifiable file beside the app. -->
+    <Content Include="..\..\third_party\yamabiko\yamabiko.exe" Link="engine\yamabiko.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\yamabiko\wintun.dll" Link="engine\wintun.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\yamabiko\LICENSE" Link="engine\LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\yamabiko\NOTICE" Link="engine\NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\yamabiko\THIRD-PARTY-LICENSES.txt" Link="engine\THIRD-PARTY-LICENSES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\third_party\yamabiko\README.md" Link="engine\README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!--
+    Single-file publishing treats native .exe/.dll content as runtime payload and
+    does not always leave it in the publish folder. The supervisor deliberately
+    launches the upstream engine as a separate process from <app>\engine, so
+    make the final payload explicit for every publish profile.
+  -->
+  <Target Name="CopyBundledEngineToPublishDir" AfterTargets="Publish">
+    <ItemGroup>
+      <BundledEngineFile Include="$(MSBuildProjectDirectory)\..\..\third_party\yamabiko\yamabiko.exe" />
+      <BundledEngineFile Include="$(MSBuildProjectDirectory)\..\..\third_party\yamabiko\wintun.dll" />
+      <BundledEngineFile Include="$(MSBuildProjectDirectory)\..\..\third_party\yamabiko\LICENSE" />
+      <BundledEngineFile Include="$(MSBuildProjectDirectory)\..\..\third_party\yamabiko\NOTICE" />
+      <BundledEngineFile Include="$(MSBuildProjectDirectory)\..\..\third_party\yamabiko\THIRD-PARTY-LICENSES.txt" />
+      <BundledEngineFile Include="$(MSBuildProjectDirectory)\..\..\third_party\yamabiko\README.md" />
+    </ItemGroup>
+    <Copy SourceFiles="@(BundledEngineFile)" DestinationFolder="$(PublishDir)engine" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

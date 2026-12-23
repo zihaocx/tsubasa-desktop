@@ -1,0 +1,32 @@
+# Build output
+**/bin/
+**/obj/
+TestResults/
+coverage/
+
+# IDE / user settings
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# Local release output and scratch files
+dist/
+.artifacts/
+.research/
+*.log
+*.tmp
+
+# Local secrets and certificates
+.env
+.env.*
+*.pfx
+*.p12
+*.snk
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

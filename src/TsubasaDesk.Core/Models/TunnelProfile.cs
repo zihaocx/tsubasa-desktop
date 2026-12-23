@@ -1,0 +1,122 @@
+using System.Text.Json.Serialization;
+
+namespace TsubasaDesk.Core.Models;
+
+/// <summary>
+/// The settings carried by a Tsubasa share payload. Defaults follow the
+/// Android client's <c>TunnelProfile.fromJson</c> so older payloads stay valid.
+/// </summary>
+public sealed class TunnelProfile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string Name { get; set; } = "Tsubasa";
+    public List<string> Servers { get; set; } = [];
+    public string Password { get; set; } = "";
+    public bool Fec { get; set; } = true;
+    public int FecGen { get; set; } = 16;
+    public int FecMin { get; set; }
+    public double FecTarget { get; set; } = 0.001;
+    public bool Harq { get; set; } = true;
+    public int Paths { get; set; } = 4;
+    public bool Obfs { get; set; }
+    public string ObfsPrefix { get; set; } = "none";
+    public string Transport { get; set; } = "udp";
+    public int WireMtu { get; set; } = 1452;
+    public int TunMtu { get; set; } = 1380;
+    public string TunAddr { get; set; } = "10.9.0.2/24";
+    public string TunAddr6 { get; set; } = "fd09::2/64";
+    public List<string> Dns { get; set; } = ["1.1.1.1"];
+    public bool BlockIPv6 { get; set; } = true;
+    public bool Calibrate { get; set; } = true;
+    public bool Pmtu { get; set; } = true;
+    public bool Reorder { get; set; } = true;
+    public int KeepaliveSeconds { get; set; } = 15;
+    public int HopSeconds { get; set; }
+
+    [JsonIgnore] public string Endpoint => Servers.Count > 0 ? Servers[0] : "未配置地址";
+    [JsonIgnore] public string IdShort => Id.Length > 8 ? Id[..8] : Id;
+    [JsonIgnore] public string FecBadge => Fec ? $"FEC · {Paths} 路" : "无纠错";
+    [JsonIgnore] public string TransportBadge => Transport.ToUpperInvariant();
+    [JsonIgnore] public string ObfsBadge => Obfs ? "TLS 混淆" : "";
+    [JsonIgnore] public List<string> Badges
+    {
+        get
+        {
+            var badges = new List<string> { FecBadge, TransportBadge };
+            if (Obfs) badges.Add(ObfsBadge);
+            return badges;
+        }
+    }
+    [JsonIgnore] public string FecStateText => Fec ? "已开启" : "已关闭";
+    [JsonIgnore] public string ObfsStateText => Obfs ? "已开启 · TLS" : "已关闭";
+    [JsonIgnore] public string ServerCountText => Servers.Count > 1 ? $"{Servers.Count} 个出口" : "单出口";
+    [JsonIgnore] public string PathsText => $"{Paths} 路";
+    [JsonIgnore] public string FecDetailText => Fec ? $"Gen {FecGen} · {Paths} 路" : "未启用";
+    [JsonIgnore] public string MtuText => $"{TunMtu} / {WireMtu}";
+    [JsonIgnore] public string Initials => BuildInitials(Name);
+    [JsonIgnore] public int AvatarIndex => (StableHash(string.IsNullOrWhiteSpace(Name) ? Id : Name) & 0x7fffffff) % 6;
+
+    public TunnelProfile Clone()
+    {
+        return new TunnelProfile
+        {
+            Id = Id,
+            Name = Name,
+            Servers = [.. Servers],
+            Password = Password,
+            Fec = Fec,
+            FecGen = FecGen,
+            FecMin = FecMin,
+            FecTarget = FecTarget,
+            Harq = Harq,
+            Paths = Paths,
+            Obfs = Obfs,
+            ObfsPrefix = ObfsPrefix,
+            Transport = Transport,
+            WireMtu = WireMtu,
+            TunMtu = TunMtu,
+            TunAddr = TunAddr,
+            TunAddr6 = TunAddr6,
+            Dns = [.. Dns],
+            BlockIPv6 = BlockIPv6,
+            Calibrate = Calibrate,
+            Pmtu = Pmtu,
+            Reorder = Reorder,
+            KeepaliveSeconds = KeepaliveSeconds,
+            HopSeconds = HopSeconds
+        };
+    }
+
+    private static string BuildInitials(string name)
+    {
+        var clean = name.Trim();
+        if (clean.Length == 0) return "TS";
+        var tokens = clean.Split([' ', '\t', '-', '_', '·', '|', '/', '.'], StringSplitOptions.RemoveEmptyEntries);
+        var last = tokens.Length > 0 ? tokens[^1] : clean;
+        if (last.Length <= 3 && last.All(c => char.IsUpper(c) || char.IsDigit(c))) return last;
+        if (clean.Any(c => c >= 0x2E80))
+        {
+            var info = new System.Globalization.StringInfo(clean);
+            var first = info.SubstringByTextElements(0, 1);
+            return info.LengthInTextElements > 1 ? first + info.SubstringByTextElements(1, 1) : first;
+        }
+        if (tokens.Length >= 2)
+        {
+            var a = tokens[0][0];
+            var b = last[0];
+            return $"{a}{b}".ToUpperInvariant();
+        }
+        var letters = new string(clean.Where(char.IsLetterOrDigit).ToArray());
+        return letters[..Math.Min(2, letters.Length)].ToUpperInvariant();
+    }
+
+    private static int StableHash(string text)
+    {
+        unchecked
+        {
+            var hash = 17;
+            foreach (var c in text) hash = hash * 31 + c;
+            return hash;
+        }
+    }
+}

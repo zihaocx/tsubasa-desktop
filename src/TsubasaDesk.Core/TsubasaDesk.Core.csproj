@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>TsubasaDesk.Core</AssemblyName>
+    <RootNamespace>TsubasaDesk.Core</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>
