@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\TsubasaDesk.Core\TsubasaDesk.Core.csproj" />
     <Content Include="..\..\third_party\yamabiko\yamabiko.exe" Link="engine\yamabiko.exe" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\TsubasaDesk.App\App.xaml" Link="App.xaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

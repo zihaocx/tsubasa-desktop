@@ -22,6 +22,11 @@ public partial class TextPromptWindow : Window
         ValueInput.Text = initial ?? "";
         _ready = true;
         Validate();
+        Loaded += (_, _) =>
+        {
+            ValueInput.Focus();
+            ValueInput.SelectAll();
+        };
     }
 
     private void ValueInput_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) { if (_ready) Validate(); }

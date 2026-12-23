@@ -226,7 +226,7 @@ public partial class MainWindow : Window
             _settingsWindow.Activate();
             return;
         }
-        _settingsWindow = new SettingsWindow(_settingsStore, _startup, _settings) { Owner = this };
+        _settingsWindow = new SettingsWindow(_settingsStore, _startup, _settings, _vm) { Owner = this };
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.ShowDialog();
     }

@@ -11,6 +11,7 @@ using TsubasaDesk.Core.Models;
 using TsubasaDesk.Core.Networking;
 using TsubasaDesk.Core.Security;
 using TsubasaDesk.Core.Storage;
+using TsubasaDesk.Core.Updates;
 
 namespace TsubasaDesk.App.ViewModels;
 
@@ -18,7 +19,7 @@ namespace TsubasaDesk.App.ViewModels;
 public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 {
     private readonly ProfileRepository _repository;
-    private readonly YamabikoEngine _engine;
+    private YamabikoEngine _engine;
     private readonly SystemProxyManager _systemProxy;
     private readonly DispatcherTimer _timer;
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
@@ -40,7 +41,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public ObservableCollection<TunnelProfile> Profiles { get; } = [];
     public string DataDirectory { get; }
     public AppLog Log { get; }
-    public string EngineVersion => "Yamabiko 310.34";
+    public EngineUpdateService EngineUpdates { get; }
     public bool AutoSystemProxyEnabled
     {
         get => SelectedProfile?.AutoSystemProxy ?? true;
@@ -98,16 +99,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         DataDirectory = ProfileStore.DefaultDirectory();
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
         ThemeManager.ThemeChanged += OnThemeChanged;
-        Log.Info($"Tsubasa Desk 0.4.1 启动；数据目录：{DataDirectory}");
+        Log.Info($"Tsubasa Desk 0.5.0 启动；数据目录：{DataDirectory}");
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
         {
             _systemProxyMessage = recovered;
         }
         _repository = new ProfileRepository(new ProfileStore(DataDirectory, new DpapiProtector()));
-        var binary = Path.Combine(AppContext.BaseDirectory, "engine", "yamabiko.exe");
+        EngineUpdates = new EngineUpdateService(AppContext.BaseDirectory, DataDirectory);
+        var binary = EngineUpdates.ResolveInstalledBinary();
         Log.Info($"连接核心：{binary}；已加载 {_repository.State.Profiles.Count} 个本机节点。");
-        if (!File.Exists(binary)) Log.Error("找不到随应用打包的 engine\\yamabiko.exe，无法建立连接。");
+        if (!File.Exists(binary)) Log.Error("找不到连接核心 engine\\yamabiko.exe，无法建立连接。");
         _engine = new YamabikoEngine(binary, Path.Combine(DataDirectory, "runtime"), Log);
         Reload(_repository.State.SelectedId);
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(260) };
@@ -614,6 +616,95 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         return unit == 0 ? $"{bytes} B" : $"{value:0.0} {units[unit]}";
     }
 
+    /// <summary>
+    /// Installs a verified core package. The gate prevents a connect action
+    /// from racing the file switch; active connections are stopped first.
+    /// </summary>
+    public async Task<EngineActivationResult> ApplyEngineUpdateAsync(EngineUpdatePackage package,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        await _connectionGate.WaitAsync(cancellationToken);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposeStarted, this);
+            if (_reconcileTask is not null)
+            {
+                try { await _reconcileTask.WaitAsync(cancellationToken); } catch { }
+            }
+            if (_engine.IsActive)
+            {
+                Log.Info($"安装核心 v{package.Version.Canonical} 前先断开当前连接。");
+                try { await _engine.StopAsync(); }
+                finally
+                {
+                    _activeProfileId = null;
+                    PollEngine();
+                }
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = await EngineUpdates.ActivateAsync(package, cancellationToken);
+            await SwitchSupervisorAsync(result.Version);
+            Log.Info($"连接核心已更新至 v{result.Version.Canonical}；下次连接将使用新核心。");
+            return result;
+        }
+        catch (Exception ex) when (ex is EngineUpdateException or IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"核心更新未应用：{ex.Message}");
+            throw;
+        }
+        finally { _connectionGate.Release(); }
+    }
+
+    public async Task<EngineActivationResult> RollbackEngineAsync(CancellationToken cancellationToken = default)
+    {
+        await _connectionGate.WaitAsync(cancellationToken);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposeStarted, this);
+            if (_reconcileTask is not null)
+            {
+                try { await _reconcileTask.WaitAsync(cancellationToken); } catch { }
+            }
+            if (_engine.IsActive)
+            {
+                Log.Info("回滚连接核心前先断开当前连接。");
+                try { await _engine.StopAsync(); }
+                finally
+                {
+                    _activeProfileId = null;
+                    PollEngine();
+                }
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            var result = await EngineUpdates.RollbackAsync(cancellationToken);
+            await SwitchSupervisorAsync(result.Version);
+            Log.Info($"连接核心已回滚至 v{result.Version.Canonical}；下次连接将使用该版本。");
+            return result;
+        }
+        finally { _connectionGate.Release(); }
+    }
+
+    private async Task SwitchSupervisorAsync(EngineVersion version)
+    {
+        var previous = _engine;
+        var binary = EngineUpdates.ResolveInstalledBinary();
+        if (!File.Exists(binary))
+        {
+            await previous.DisposeAsync();
+            _engine = new YamabikoEngine(binary, Path.Combine(DataDirectory, "runtime"), Log);
+            _snapshot = _engine.Snapshot();
+            _activeProfileId = null;
+            PollEngine();
+            throw new EngineUpdateException($"已选择 v{version.Canonical}，但找不到核心文件，请回滚或重新安装。");
+        }
+        await previous.DisposeAsync();
+        _engine = new YamabikoEngine(binary, Path.Combine(DataDirectory, "runtime"), Log);
+        _snapshot = _engine.Snapshot();
+        _activeProfileId = null;
+        OnPropertyChanged(string.Empty);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposeStarted) return;
@@ -636,7 +727,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             Log.Info("Tsubasa Desk 已退出。");
         }
-        finally { _connectionGate.Release(); }
+        finally
+        {
+            _connectionGate.Release();
+            EngineUpdates.Dispose();
+        }
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>

@@ -2,7 +2,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using TsubasaDesk.App.ViewModels;
 using TsubasaDesk.Core.Settings;
+using TsubasaDesk.Core.Updates;
 
 namespace TsubasaDesk.App.Views;
 
@@ -11,16 +13,27 @@ public partial class SettingsWindow : Window
     private readonly SettingsStore _settingsStore;
     private readonly StartupRegistration _startup;
     private readonly AppSettings _settings;
+    private readonly MainViewModel? _viewModel;
+    private readonly EngineUpdateService? _updates;
+    private CancellationTokenSource? _updateOperation;
+    private EngineUpdateCheck? _availableUpdate;
+    private EngineUpdatePackage? _preparedUpdate;
     private bool _ready;
+    private bool _busy;
+    private bool _closed;
 
-    public SettingsWindow(SettingsStore settingsStore, StartupRegistration startup, AppSettings settings)
+    public SettingsWindow(SettingsStore settingsStore, StartupRegistration startup, AppSettings settings,
+        MainViewModel? viewModel = null)
     {
         _settingsStore = settingsStore;
         _startup = startup;
         _settings = settings;
+        _viewModel = viewModel;
+        _updates = viewModel?.EngineUpdates;
         InitializeComponent();
         LoadControls();
-        Loaded += (_, _) => (DarkThemeOption.IsChecked == true ? DarkThemeOption : LightThemeOption).Focus();
+        Loaded += SettingsWindow_Loaded;
+        Closed += SettingsWindow_Closed;
     }
 
     private void LoadControls()
@@ -43,6 +56,350 @@ public partial class SettingsWindow : Window
         MinimizeOption.IsChecked = _settings.CloseAction == CloseWindowAction.Minimize;
         ExitOption.IsChecked = _settings.CloseAction == CloseWindowAction.Exit;
         _ready = true;
+    }
+
+    private async void SettingsWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        (DarkThemeOption.IsChecked == true ? DarkThemeOption : LightThemeOption).Focus();
+        RefreshRollbackButton();
+        if (_updates is null)
+        {
+            InstalledEngineText.Text = "当前会话无法读取连接核心版本。";
+            CheckEngineUpdateButton.IsEnabled = false;
+            return;
+        }
+        var operation = BeginUpdateOperation();
+        try
+        {
+            var version = await _updates.GetInstalledVersionAsync(operation.Token);
+            if (_closed || operation.IsCancellationRequested) return;
+            InstalledEngineText.Text = version is null ? "无法读取当前核心版本" : $"当前已安装 v{version.Canonical} · Yamabiko";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _viewModel?.Log.Error($"读取连接核心版本失败：{ex.Message}");
+            if (!_closed) InstalledEngineText.Text = "无法读取当前核心版本";
+        }
+        finally
+        {
+            CompleteUpdateOperation(operation);
+            if (!_closed) RefreshRollbackButton();
+        }
+    }
+
+    private void SettingsWindow_Closed(object? sender, EventArgs e)
+    {
+        _closed = true;
+        try { _updateOperation?.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
+    private CancellationTokenSource BeginUpdateOperation()
+    {
+        try { _updateOperation?.Cancel(); } catch (ObjectDisposedException) { }
+        var operation = new CancellationTokenSource();
+        _updateOperation = operation;
+        return operation;
+    }
+
+    private void CompleteUpdateOperation(CancellationTokenSource operation)
+    {
+        if (ReferenceEquals(_updateOperation, operation)) _updateOperation = null;
+        operation.Dispose();
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        CheckEngineUpdateButton.IsEnabled = !busy && _updates is not null;
+        CheckEngineUpdateButton.Content = busy ? "请稍候…" : "检查更新";
+        EngineUpdateActionButton.IsEnabled = !busy;
+        RefreshRollbackButton();
+    }
+
+    private void RefreshRollbackButton()
+    {
+        var canRollback = false;
+        if (_updates is not null)
+        {
+            try { canRollback = _updates.CanRollback(); }
+            catch (Exception ex) { _viewModel?.Log.Warn($"读取核心回滚状态失败：{ex.Message}"); }
+        }
+        EngineRollbackButton.Visibility = canRollback ? Visibility.Visible : Visibility.Collapsed;
+        EngineRollbackButton.IsEnabled = !_busy;
+    }
+
+    private void ShowUpdateMessage(string title, string detail, bool isError = false)
+    {
+        EngineUpdatePanel.Visibility = Visibility.Visible;
+        EngineUpdateTitle.Text = title;
+        EngineUpdateTitle.SetResourceReference(TextBlock.ForegroundProperty, isError ? "ErrorTextBrush" : "TextBrush");
+        EngineUpdateDetail.Text = detail;
+    }
+
+    private static string DescribeUpdateError(Exception ex)
+        => ex is EngineUpdateException or IOException or UnauthorizedAccessException
+            ? ex.Message
+            : $"无法连接官方更新服务：{ex.Message}";
+
+    private async void CheckEngineUpdate_Click(object sender, RoutedEventArgs e) => await CheckForEngineUpdateAsync();
+
+    private async Task CheckForEngineUpdateAsync()
+    {
+        if (_busy || _closed || _updates is null) return;
+        var operation = BeginUpdateOperation();
+        var token = operation.Token;
+        _availableUpdate = null;
+        _preparedUpdate = null;
+        SetBusy(true);
+        EngineUpdateProgress.Visibility = Visibility.Collapsed;
+        EngineUpdateProgress.Value = 0;
+        EngineUpdateActionButton.Visibility = Visibility.Collapsed;
+        ShowUpdateMessage("正在检查官方稳定版…", "正在查询 AFK-in-RL/yamabiko 的正式 Release，不会修改当前核心。");
+        ShowFeedback("正在检查连接核心更新…");
+        try
+        {
+            var check = await _updates.CheckForUpdateAsync(token);
+            if (_closed || token.IsCancellationRequested) return;
+            _availableUpdate = check;
+            InstalledEngineText.Text = $"当前已安装 v{check.CurrentVersion.Canonical} · Yamabiko";
+            if (check.HasUpdate)
+            {
+                var published = check.Release.PublishedAt?.ToLocalTime().ToString("yyyy-MM-dd") ?? "日期未知";
+                var megabytes = check.Release.Archive.SizeBytes / (1024d * 1024d);
+                ShowUpdateMessage($"发现新版本 v{check.LatestVersion.Canonical}",
+                    $"当前 v{check.CurrentVersion.Canonical} → 最新 v{check.LatestVersion.Canonical} · 发布于 {published} · 安装包约 {megabytes:0.0} MB。{Environment.NewLine}可先下载并校验；安装前不会改动当前核心，若正在连接会先询问并断开。");
+                EngineUpdateActionButton.Content = "下载并校验";
+                EngineUpdateActionButton.Visibility = Visibility.Visible;
+                ShowFeedback("发现新的官方核心版本，可先下载并校验。");
+            }
+            else
+            {
+                ShowUpdateMessage("连接核心已是最新版本", $"当前 v{check.CurrentVersion.Canonical} 已是官方最新稳定版。更新只检查本机核心，不会修改节点或凭据。");
+                ShowFeedback("连接核心已是最新版本。");
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (!_closed)
+            {
+                ShowUpdateMessage("已取消检查", "当前核心未做任何更改。");
+                ShowFeedback("已取消检查。");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_closed)
+            {
+                _viewModel?.Log.Error($"检查核心更新失败：{ex.Message}");
+                ShowUpdateMessage("检查更新失败", DescribeUpdateError(ex) + Environment.NewLine + "当前核心和连接均未更改。", true);
+                ShowFeedback("无法检查更新，当前核心未更改。", true);
+            }
+        }
+        finally
+        {
+            CompleteUpdateOperation(operation);
+            if (!_closed) SetBusy(false);
+        }
+    }
+
+    private async void EngineUpdateAction_Click(object sender, RoutedEventArgs e) => await RunEngineUpdateActionAsync();
+
+    private async Task RunEngineUpdateActionAsync()
+    {
+        if (_busy || _closed || _updates is null) return;
+        if (_preparedUpdate is not null)
+        {
+            await InstallPreparedUpdateAsync(_preparedUpdate);
+            return;
+        }
+        if (_availableUpdate is { HasUpdate: true } check)
+            await DownloadUpdateAsync(check);
+    }
+
+    private async Task DownloadUpdateAsync(EngineUpdateCheck check)
+    {
+        var updates = _updates;
+        if (updates is null) return;
+        var operation = BeginUpdateOperation();
+        var token = operation.Token;
+        SetBusy(true);
+        EngineUpdateActionButton.Visibility = Visibility.Collapsed;
+        EngineUpdateProgress.Value = 0;
+        EngineUpdateProgress.Visibility = Visibility.Visible;
+        ShowUpdateMessage($"正在下载 v{check.LatestVersion.Canonical}…", "正在从官方 Release 下载 Windows 核心包，并校验 SHA-256；尚未修改当前核心。");
+        ShowFeedback("正在下载并校验核心更新…");
+        var progress = new Progress<double>(value =>
+        {
+            if (!_closed && _busy) EngineUpdateProgress.Value = Math.Clamp(value * 100d, 0d, 100d);
+        });
+        try
+        {
+            var package = await updates.PrepareAsync(check, progress, token);
+            if (_closed || token.IsCancellationRequested) return;
+            _preparedUpdate = package;
+            _viewModel?.Log.Info($"核心更新 v{package.Version.Canonical} 已下载并通过 SHA-256 校验，等待安装。");
+            EngineUpdateProgress.Value = 100;
+            var wasActive = _viewModel?.IsEngineActive == true;
+            ShowUpdateMessage($"v{package.Version.Canonical} 已下载并通过校验",
+                $"官方核心包 SHA-256 校验通过，已写入隔离版本目录。{(wasActive ? "当前仍在连接；点击「安装更新」后会先断开连接。" : "点击「安装更新」切换到新核心；安装前不会改动当前版本。")}");
+            EngineUpdateActionButton.Content = "安装更新";
+            EngineUpdateActionButton.Visibility = Visibility.Visible;
+            ShowFeedback("更新已就绪，安装前不会改动当前核心。");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (!_closed)
+            {
+                EngineUpdateActionButton.Content = "重新下载";
+                EngineUpdateActionButton.Visibility = Visibility.Visible;
+                EngineUpdateProgress.Visibility = Visibility.Collapsed;
+                ShowUpdateMessage("已取消下载", "当前核心版本未更改，没有安装任何文件更改。");
+                ShowFeedback("已取消下载，当前核心未更改。");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_closed)
+            {
+                _viewModel?.Log.Error($"下载核心更新 v{check.LatestVersion.Canonical} 失败：{ex.Message}");
+                EngineUpdateActionButton.Content = "重试下载";
+                EngineUpdateActionButton.Visibility = Visibility.Visible;
+                EngineUpdateProgress.Visibility = Visibility.Collapsed;
+                ShowUpdateMessage("下载或校验失败", DescribeUpdateError(ex) + Environment.NewLine + "当前核心版本未更改。", true);
+                ShowFeedback("更新未下载完成，当前核心未更改。", true);
+            }
+        }
+        finally
+        {
+            CompleteUpdateOperation(operation);
+            if (!_closed) SetBusy(false);
+        }
+    }
+
+    private async Task InstallPreparedUpdateAsync(EngineUpdatePackage package)
+    {
+        if (_viewModel is null)
+        {
+            ShowFeedback("当前无法访问主窗口的连接控制，未安装更新。", true);
+            return;
+        }
+        var active = _viewModel.IsEngineActive;
+        var confirm = new ConfirmWindow(
+            active ? "断开连接并安装更新？" : $"安装连接核心 v{package.Version.Canonical}？",
+            active
+                ? $"安装 v{package.Version.Canonical} 前需要先断开当前连接，并恢复本次会话接管的 Windows 系统代理。\n安装后客户端保持断开，关闭设置后重新连接即可使用新核心；旧版本会保留供回滚。"
+                : $"将 v{package.Version.Canonical} 切换为客户端使用的核心版本，不会修改节点、密码或远端服务器。\n下次连接生效；旧版本会保留，可在设置中回滚。",
+            active ? "断开并安装" : "确认安装") { Owner = this };
+        if (confirm.ShowDialog() != true) return;
+
+        var operation = BeginUpdateOperation();
+        var token = operation.Token;
+        SetBusy(true);
+        EngineUpdateActionButton.Visibility = Visibility.Collapsed;
+        EngineUpdateProgress.Visibility = Visibility.Collapsed;
+        ShowUpdateMessage($"正在安装 v{package.Version.Canonical}…",
+            active ? "正在断开当前连接并切换核心版本目录。" : "正在校验并切换核心版本目录。");
+        ShowFeedback("正在安装核心更新…");
+        try
+        {
+            var result = await _viewModel.ApplyEngineUpdateAsync(package, token);
+            _preparedUpdate = null;
+            _availableUpdate = null;
+            if (!_closed)
+            {
+                InstalledEngineText.Text = $"当前已安装 v{result.Version.Canonical} · Yamabiko";
+                ShowUpdateMessage($"核心已更新至 v{result.Version.Canonical}",
+                    active
+                        ? "当前连接已按确认断开。关闭设置后重新连接即可使用新核心；旧版本已保留，可通过「回滚」恢复。"
+                        : "下次连接将使用新核心。旧版本已保留，可通过「回滚」恢复。");
+                ShowFeedback($"核心 v{result.Version.Canonical} 已安装，重启连接后生效。");
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (!_closed)
+            {
+                EngineUpdateActionButton.Content = "安装更新";
+                EngineUpdateActionButton.Visibility = Visibility.Visible;
+                ShowUpdateMessage("已取消安装", "已下载的更新仍保留，当前核心版本未更改。");
+                ShowFeedback("已取消安装，当前核心未更改。");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_closed)
+            {
+                _viewModel.Log.Error($"安装核心更新 v{package.Version.Canonical} 失败：{ex.Message}");
+                EngineUpdateActionButton.Content = "重试安装";
+                EngineUpdateActionButton.Visibility = Visibility.Visible;
+                ShowUpdateMessage("安装更新失败", ex.Message + Environment.NewLine + "当前核心版本未切换。", true);
+                ShowFeedback("安装失败，当前核心版本未切换。", true);
+            }
+        }
+        finally
+        {
+            CompleteUpdateOperation(operation);
+            if (!_closed) SetBusy(false);
+        }
+    }
+
+    private async void EngineRollback_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _closed || _updates is null || _viewModel is null) return;
+        var active = _viewModel.IsEngineActive;
+        var confirm = new ConfirmWindow(
+            active ? "回滚核心并断开连接？" : "回滚连接核心？",
+            active
+                ? "回滚前需要先断开当前连接，并恢复本次会话接管的 Windows 系统代理。\n回滚后客户端保持断开，下次连接使用旧核心；节点和密码不会被修改。"
+                : "将客户端切换回更新前保留的核心版本，不会修改节点、密码或远端服务器。\n回滚后下次连接生效，原版本仍保留以便再次切换。",
+            active ? "断开并回滚" : "确认回滚") { Owner = this };
+        if (confirm.ShowDialog() != true) return;
+
+        var operation = BeginUpdateOperation();
+        var token = operation.Token;
+        SetBusy(true);
+        EngineUpdateActionButton.Visibility = Visibility.Collapsed;
+        EngineUpdateProgress.Visibility = Visibility.Collapsed;
+        ShowUpdateMessage("正在回滚连接核心…", active ? "正在断开当前连接并校验回滚目标版本。" : "正在校验保留的核心版本并切换选择。");
+        ShowFeedback("正在回滚核心…");
+        try
+        {
+            var result = await _viewModel.RollbackEngineAsync(token);
+            _preparedUpdate = null;
+            _availableUpdate = null;
+            if (!_closed)
+            {
+                InstalledEngineText.Text = $"当前已安装 v{result.Version.Canonical} · Yamabiko";
+                ShowUpdateMessage($"已回滚至 v{result.Version.Canonical}",
+                    active
+                        ? "当前连接已按确认断开。关闭设置后重新连接即可使用回滚后的核心；原版本仍保留，可再次切换。"
+                        : "下次连接将使用回滚后的核心。原版本仍保留，可再次点击「回滚」切换。");
+                ShowFeedback($"已回滚至核心 v{result.Version.Canonical}，下次连接生效。");
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (!_closed)
+            {
+                ShowUpdateMessage("已取消回滚", "当前核心版本未更改。");
+                ShowFeedback("已取消回滚。");
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_closed)
+            {
+                _viewModel.Log.Error($"回滚连接核心失败：{ex.Message}");
+                ShowUpdateMessage("回滚失败", ex.Message + Environment.NewLine + "当前核心版本未切换。", true);
+                ShowFeedback("回滚失败，当前核心版本未更改。", true);
+            }
+        }
+        finally
+        {
+            CompleteUpdateOperation(operation);
+            if (!_closed) SetBusy(false);
+        }
     }
 
     private void ThemeOption_Checked(object sender, RoutedEventArgs e)
@@ -90,7 +447,7 @@ public partial class SettingsWindow : Window
         var action = string.Equals(tag, nameof(CloseWindowAction.Exit), StringComparison.Ordinal) ? CloseWindowAction.Exit : CloseWindowAction.Minimize;
         if (_settings.CloseAction == action) return;
         _settings.CloseAction = action;
-            if (TrySaveSettings()) ShowFeedback(action == CloseWindowAction.Minimize ? "关闭主窗口时将隐藏到系统托盘并保持连接；右键托盘图标可选择退出。" : "关闭主窗口时将安全断开并退出。");
+        if (TrySaveSettings()) ShowFeedback(action == CloseWindowAction.Minimize ? "关闭主窗口时将隐藏到系统托盘并保持连接；右键托盘图标可选择退出。" : "关闭主窗口时将安全断开并退出。");
     }
 
     private bool TrySaveSettings()
