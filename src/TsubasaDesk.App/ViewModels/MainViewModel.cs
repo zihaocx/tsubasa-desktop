@@ -99,7 +99,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         DataDirectory = ProfileStore.DefaultDirectory();
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
         ThemeManager.ThemeChanged += OnThemeChanged;
-        Log.Info($"Tsubasa Desk 0.5.0 启动；数据目录：{DataDirectory}");
+        var appVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+        Log.Info($"Tsubasa Desk {appVersion} 启动；数据目录：{DataDirectory}");
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
         {

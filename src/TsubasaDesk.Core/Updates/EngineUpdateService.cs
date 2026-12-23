@@ -117,7 +117,8 @@ public sealed class EngineUpdateService : IDisposable
             ConnectTimeout = TimeSpan.FromSeconds(12)
         })
         { Timeout = TimeSpan.FromMinutes(2) };
-        _client.DefaultRequestHeaders.UserAgent.ParseAdd("TsubasaDesk/0.5.0-engine-updater");
+        var appVersion = typeof(EngineUpdateService).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+        _client.DefaultRequestHeaders.UserAgent.ParseAdd($"TsubasaDesk/{appVersion}-engine-updater");
         _probe = versionProbe ?? ProbeExecutableAsync;
     }
 
