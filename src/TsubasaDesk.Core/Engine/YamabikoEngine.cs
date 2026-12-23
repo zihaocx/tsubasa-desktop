@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using TsubasaDesk.Core.Diagnostics;
 using TsubasaDesk.Core.Models;
+using TsubasaDesk.Core.Routing;
 
 namespace TsubasaDesk.Core.Engine;
 
@@ -22,7 +23,8 @@ public sealed record EngineSnapshot(
     long BytesDown,
     string Problem,
     string Error,
-    DateTimeOffset? StartedAt);
+    DateTimeOffset? StartedAt,
+    bool SmartRouting = false);
 
 /// <summary>
 /// Supervises the bundled Yamabiko engine as a child process. It runs in
@@ -39,6 +41,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
     private readonly ConcurrentQueue<string> _log = new();
     private readonly HttpClient _http;
     private Process? _process;
+    private SmartProxyServer? _router;
     private EnginePhase _phase = EnginePhase.Idle;
     private EngineStatus? _status;
     private string _proxyAddress = "";
@@ -78,7 +81,8 @@ public sealed class YamabikoEngine : IAsyncDisposable
                 stats?.BytesDown ?? 0,
                 _status?.Waiting?.Problem ?? "",
                 _error,
-                _startedAt);
+                _startedAt,
+                _router is not null);
         }
     }
 
@@ -91,8 +95,11 @@ public sealed class YamabikoEngine : IAsyncDisposable
         if (problems.Count > 0) throw new InvalidOperationException(problems[0]);
 
         long generation;
-        int socksPort, controlPort;
-        string configPath;
+        int publicPort, upstreamPort, controlPort;
+        string configPath = Path.Combine(_runtimeDirectory, "yamabiko.toml");
+        var smartRouting = profile.BypassMainland;
+        Process? process = null;
+        SmartProxyServer? router = null;
         lock (_gate)
         {
             if (_phase is EnginePhase.Starting or EnginePhase.Running or EnginePhase.Stopping)
@@ -109,10 +116,10 @@ public sealed class YamabikoEngine : IAsyncDisposable
         try
         {
             Directory.CreateDirectory(_runtimeDirectory);
-            socksPort = FindAvailablePort(1080, 1080..1090);
+            publicPort = FindAvailablePort(1080, 1080..1090);
+            upstreamPort = smartRouting ? FindAvailablePort(0, 0..1) : publicPort;
             controlPort = FindAvailablePort(0, 0..1);
-            configPath = Path.Combine(_runtimeDirectory, "yamabiko.toml");
-            var toml = YamabikoConfigBuilder.Build(profile, socksPort, controlPort);
+            var toml = YamabikoConfigBuilder.Build(profile, upstreamPort, controlPort);
             await File.WriteAllTextAsync(configPath, toml, new UTF8Encoding(false));
 
             var psi = new ProcessStartInfo(_binaryPath)
@@ -128,7 +135,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
             psi.ArgumentList.Add(configPath);
             psi.Environment["TSUBASA_PASSWORD"] = profile.Password;
 
-            var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
+            process = new Process { StartInfo = psi, EnableRaisingEvents = true };
             if (!process.Start()) throw new InvalidOperationException("无法启动连接核心。");
             lock (_gate)
             {
@@ -139,21 +146,56 @@ public sealed class YamabikoEngine : IAsyncDisposable
                 }
                 _process = process;
                 _configPath = configPath;
-                _proxyAddress = $"127.0.0.1:{socksPort}";
                 _controlUrl = $"http://127.0.0.1:{controlPort}";
             }
             _ = PumpAsync(process.StandardOutput, generation);
             _ = PumpAsync(process.StandardError, generation);
+            if (smartRouting)
+            {
+                // Interpose the smart router in front of the core's private
+                // SOCKS listener. The public address stays on the usual port.
+                router = new SmartProxyServer(publicPort, upstreamPort, RouteDatabase.Default, _logSink);
+                await router.StartAsync();
+                lock (_gate)
+                {
+                    if (generation != _generation)
+                        throw new OperationCanceledException("连接启动已被取消。");
+                    _router = router;
+                    _proxyAddress = router.ListenAddress;
+                }
+                _logSink?.Info($"智能分流已启用：「绕过大陆」白名单，Google 与境外流量经隧道，国内及私有地址直连。本地混合代理 {router.ListenAddress}。");
+            }
+            else
+            {
+                lock (_gate)
+                {
+                    if (generation == _generation) _proxyAddress = $"127.0.0.1:{publicPort}";
+                }
+                _logSink?.Info("此节点已关闭智能分流，全部代理流量经隧道转发。");
+            }
             _ = MonitorAsync(process, generation, _controlUrl);
         }
         catch (Exception ex)
         {
+            if (router is not null) { try { await router.DisposeAsync(); } catch { } }
+            if (process is not null)
+            {
+                try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                try { if (!process.HasExited) await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(1)); } catch { }
+                try { process.Dispose(); } catch { }
+            }
+            TryDelete(configPath);
             lock (_gate)
             {
                 if (generation == _generation)
                 {
                     _phase = EnginePhase.Faulted;
                     _error = ex is OperationCanceledException ? "" : $"无法启动连接核心：{ex.Message}";
+                    _process = null;
+                    _router = null;
+                    _proxyAddress = "";
+                    _controlUrl = "";
+                    _configPath = null;
                 }
             }
             throw;
@@ -214,6 +256,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
             try { exitCode = process.ExitCode; } catch { }
             try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); exitCode = process.ExitCode; } catch { }
             bool faulted = false;
+            SmartProxyServer? routerToStop;
             lock (_gate)
             {
                 if (_generation == generation && _phase is EnginePhase.Starting or EnginePhase.Running)
@@ -222,13 +265,18 @@ public sealed class YamabikoEngine : IAsyncDisposable
                     var tail = _log.Reverse().FirstOrDefault(l => !l.Contains("password", StringComparison.OrdinalIgnoreCase)) ?? "";
                     _error = $"连接核心已退出（代码 {exitCode}）。" + (string.IsNullOrWhiteSpace(tail) ? "" : $" {TrimLine(tail)}");
                     _status = null;
+                    _proxyAddress = "";
+                    routerToStop = _router;
+                    _router = null;
                     faulted = true;
                 }
+                else routerToStop = null;
             }
             if (faulted)
             {
                 var failure = Snapshot().Error;
                 if (!string.IsNullOrWhiteSpace(failure)) _logSink?.Error(failure);
+                if (routerToStop is not null) { try { await routerToStop.DisposeAsync(); } catch { } }
                 TryDeleteRuntimeConfig();
             }
         }
@@ -238,11 +286,16 @@ public sealed class YamabikoEngine : IAsyncDisposable
     public async Task StopAsync()
     {
         Process? process;
+        SmartProxyServer? router;
         string controlUrl;
         long generation;
+        SmartProxyServer? orphanRouter = null;
+        bool alreadyIdle = false;
         lock (_gate)
         {
             process = _process;
+            router = _router;
+            _router = null;
             controlUrl = _controlUrl;
             generation = _generation;
             if (process is null || _phase is EnginePhase.Idle or EnginePhase.Faulted)
@@ -251,12 +304,22 @@ public sealed class YamabikoEngine : IAsyncDisposable
                 _phase = EnginePhase.Idle;
                 _proxyAddress = "";
                 _controlUrl = "";
-                return;
+                orphanRouter = router;
+                alreadyIdle = true;
             }
-            _phase = EnginePhase.Stopping;
+            else _phase = EnginePhase.Stopping;
+        }
+        if (alreadyIdle)
+        {
+            if (orphanRouter is not null) { try { await orphanRouter.DisposeAsync(); } catch { } }
+            return;
         }
 
-        if (!process.HasExited && !string.IsNullOrEmpty(controlUrl))
+        // Stop accepting new local clients immediately; existing connections
+        // are closed by the core teardown below and the router's cancellation.
+        var runningProcess = process!;
+        var routerStop = router is not null ? router.DisposeAsync().AsTask() : Task.CompletedTask;
+        if (!runningProcess.HasExited && !string.IsNullOrEmpty(controlUrl))
         {
             try
             {
@@ -268,12 +331,12 @@ public sealed class YamabikoEngine : IAsyncDisposable
         }
         try
         {
-            if (!process.HasExited) await process.WaitForExitAsync().WaitAsync(TimeSpan.FromMilliseconds(1800));
+            if (!runningProcess.HasExited) await runningProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromMilliseconds(1800));
         }
         catch { }
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
-        try { if (!process.HasExited) await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
-        try { process.Dispose(); } catch { }
+        try { if (!runningProcess.HasExited) runningProcess.Kill(entireProcessTree: true); } catch { }
+        try { if (!runningProcess.HasExited) await runningProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)); } catch { }
+        try { runningProcess.Dispose(); } catch { }
 
         string? config;
         lock (_gate)
@@ -292,6 +355,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
             config = _configPath;
             _configPath = null;
         }
+        try { await routerStop; } catch { }
         TryDelete(config);
     }
 

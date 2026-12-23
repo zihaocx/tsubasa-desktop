@@ -34,6 +34,8 @@ public sealed class TunnelProfile
     public int HopSeconds { get; set; }
     /// <summary>Local preference: let Windows apps use our protected HTTP/SOCKS5 listener while connected.</summary>
     public bool AutoSystemProxy { get; set; } = true;
+    /// <summary>Local preference: route mainland-China destinations direct and send everything else through the tunnel.</summary>
+    public bool BypassMainland { get; set; } = true;
 
     [JsonIgnore] public string Endpoint => Servers.Count > 0 ? Servers[0] : "未配置地址";
     [JsonIgnore] public string IdShort => Id.Length > 8 ? Id[..8] : Id;
@@ -86,7 +88,8 @@ public sealed class TunnelProfile
             Reorder = Reorder,
             KeepaliveSeconds = KeepaliveSeconds,
             HopSeconds = HopSeconds,
-            AutoSystemProxy = AutoSystemProxy
+            AutoSystemProxy = AutoSystemProxy,
+            BypassMainland = BypassMainland
         };
     }
 

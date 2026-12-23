@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using TsubasaDesk.Core.Engine;
 
@@ -18,6 +20,9 @@ public sealed class EngineTests
         var profile = TestProfiles.Valid(secret: "ephemeral-test-password-with-no-real-access");
         profile.Servers = ["127.0.0.1:9"]; // discard port; no real node is contacted
         profile.Calibrate = false;
+        // This test covers the compatibility path where the user explicitly
+        // turns smart routing off: the core's SOCKS listener is exposed directly.
+        profile.BypassMainland = false;
 
         Assert.Equal(EnginePhase.Idle, engine.Snapshot().Phase);
         Assert.False(engine.IsActive);
@@ -34,6 +39,7 @@ public sealed class EngineTests
             Assert.Equal("310.34", running.ControlVersion);
             Assert.Matches(new Regex(@"^127\.0\.0\.1:\d+$"), running.ProxyAddress);
             Assert.False(running.Secured, "A discarded endpoint must never be reported as a protected tunnel.");
+            Assert.False(running.SmartRouting);
             Assert.NotNull(running.StartedAt);
 
             var configPath = Path.Combine(runtime, "yamabiko.toml");
@@ -53,6 +59,7 @@ public sealed class EngineTests
             Assert.Equal(EnginePhase.Idle, stopped.Phase);
             Assert.False(engine.IsActive);
             Assert.False(stopped.Secured);
+            Assert.False(stopped.SmartRouting);
             Assert.Equal("", stopped.ProxyAddress);
             Assert.False(File.Exists(configPath));
             Assert.Empty(Directory.GetFiles(runtime));
@@ -67,6 +74,81 @@ public sealed class EngineTests
         }
         finally
         {
+            await engine.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Bundled_engine_default_smart_routing_keeps_core_private_and_exposes_mixed_front()
+    {
+        using var dir = new TemporaryDirectory("engine-smart");
+        var runtime = Path.Combine(dir.Path, "runtime");
+        var destination = new TcpListener(IPAddress.Loopback, 0);
+        destination.Start();
+        var destinationPort = ((IPEndPoint)destination.LocalEndpoint).Port;
+        var echoTask = Task.Run(async () =>
+        {
+            using var accepted = await destination.AcceptTcpClientAsync();
+            var stream = accepted.GetStream();
+            var buffer = new byte[128];
+            var read = await stream.ReadAsync(buffer);
+            await stream.WriteAsync(buffer.AsMemory(0, read));
+        });
+        await using var engine = new YamabikoEngine(BundledEngine, runtime);
+        var profile = TestProfiles.Valid(secret: "ephemeral-test-password-with-no-real-access");
+        profile.Servers = ["127.0.0.1:9"]; // core cannot establish a real tunnel; direct routing is independent of it
+        profile.Calibrate = false;
+        Assert.True(profile.BypassMainland);
+        var configPath = Path.Combine(runtime, "yamabiko.toml");
+        try
+        {
+            await engine.StartAsync(profile);
+            var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
+            Assert.True(running.Phase == EnginePhase.Running, running.Error);
+            Assert.True(running.SmartRouting);
+            Assert.Matches(new Regex(@"^127\.0\.0\.1:(108[0-9]|1090)$"), running.ProxyAddress);
+            Assert.False(running.Secured);
+
+            var generated = await File.ReadAllTextAsync(configPath);
+            Assert.DoesNotContain(profile.Password, generated, StringComparison.Ordinal);
+            var backend = Regex.Match(generated, @"socks-listen = ""(127\.0\.0\.1:(\d+))""");
+            Assert.True(backend.Success);
+            Assert.NotEqual(running.ProxyAddress, backend.Groups[1].Value);
+            Assert.Matches(new Regex(@"control = ""127\.0\.0\.1:\d+"""), generated);
+            // The core retains its own local rule settings; selection is done by our front end.
+            Assert.Contains("domestic = \"none\"", generated);
+
+            // The advertised endpoint really is a mixed proxy. A loopback target is
+            // classified Direct and echoes without ever going through the core.
+            using var front = new TcpClient { NoDelay = true };
+            await front.ConnectAsync(IPAddress.Loopback, int.Parse(running.ProxyAddress.Split(':')[1]));
+            var frontStream = front.GetStream();
+            await frontStream.WriteAsync(new byte[] { 5, 1, 0 });
+            var greeting = new byte[2];
+            await frontStream.ReadExactlyAsync(greeting);
+            Assert.Equal(new byte[] { 5, 0 }, greeting);
+            await frontStream.WriteAsync(new byte[] { 5, 1, 0, 1, 127, 0, 0, 1, (byte)(destinationPort >> 8), (byte)(destinationPort & 0xff) });
+            var reply = new byte[10];
+            await frontStream.ReadExactlyAsync(reply);
+            Assert.Equal(0, reply[1]);
+            var payload = "smart-front-direct-echo"u8.ToArray();
+            await frontStream.WriteAsync(payload);
+            var echoed = new byte[payload.Length];
+            await frontStream.ReadExactlyAsync(echoed);
+            Assert.Equal(payload, echoed);
+            await echoTask.WaitAsync(TimeSpan.FromSeconds(3));
+
+            await engine.StopAsync();
+            var stopped = engine.Snapshot();
+            Assert.Equal(EnginePhase.Idle, stopped.Phase);
+            Assert.False(stopped.SmartRouting);
+            Assert.Equal("", stopped.ProxyAddress);
+            Assert.False(File.Exists(configPath));
+            Assert.Empty(Directory.GetFiles(runtime));
+        }
+        finally
+        {
+            destination.Stop();
             await engine.DisposeAsync();
         }
     }

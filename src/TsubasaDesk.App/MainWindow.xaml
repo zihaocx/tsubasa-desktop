@@ -151,7 +151,7 @@
                                            Foreground="#7E94B0" TextWrapping="Wrap" LineHeight="18" Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="Tsubasa Desk 0.2.0  ·  智能代理模式" FontSize="10" Foreground="#49607D" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        <TextBlock Text="Tsubasa Desk 0.3.1  ·  智能分流代理" FontSize="10" Foreground="#49607D" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -510,6 +510,25 @@
                                             <TextBlock Text="TLS 混淆" FontSize="11" Foreground="#7088A5"/>
                                             <TextBlock Text="{Binding SelectedProfile.ObfsStateText}" FontSize="13.5" FontWeight="SemiBold" Foreground="#E7F0FA" Margin="0,6,0,0"/>
                                         </StackPanel>
+                                    </Grid>
+
+                                    <Border Height="1" Background="#16263D" Margin="0,14,0,12"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="27" Height="27" CornerRadius="9" Background="#1B314B" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE774;" FontSize="13" Foreground="#7ADFD1"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center">
+                                            <TextBlock Text="绕过大陆" FontSize="12" FontWeight="SemiBold" Foreground="#CDE2F4"/>
+                                            <TextBlock Text="{Binding BypassMainlandSummary}" FontSize="10.5" Foreground="#7E99B7" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding BypassMainlandEnabled, Mode=TwoWay}" IsEnabled="{Binding CanModify}"
+                                                  VerticalAlignment="Center" ToolTip="参考 v2rayN「绕过大陆」：Google 优先代理，国内及私有地址直连，其余境外地址默认代理"
+                                                  AutomationProperties.Name="绕过大陆智能分流"/>
                                     </Grid>
                                 </StackPanel>
                             </Border>

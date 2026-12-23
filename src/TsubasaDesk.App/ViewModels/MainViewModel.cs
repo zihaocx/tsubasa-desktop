@@ -60,12 +60,38 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
         }
     }
+    public bool BypassMainlandEnabled
+    {
+        get => SelectedProfile?.BypassMainland ?? true;
+        set
+        {
+            if (SelectedProfile is null || SelectedProfile.BypassMainland == value) return;
+            if (!CanModify) { OnPropertyChanged(); return; }
+            try
+            {
+                var edited = SelectedProfile.Clone();
+                edited.BypassMainland = value;
+                if (!_repository.Update(edited)) { OnPropertyChanged(); return; }
+                Reload(edited.Id);
+                Log.Info(value
+                    ? $"已为节点「{edited.Name}」开启智能分流：国内及私有地址直连，Google 与其它境外流量经隧道。"
+                    : $"已为节点「{edited.Name}」关闭智能分流：全部代理流量经隧道转发。");
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"保存智能分流设置失败：{ex.Message}");
+                ReportStorageFailure("无法保存智能分流设置", ex);
+                OnPropertyChanged();
+            }
+        }
+    }
+    public string BypassMainlandSummary => BypassMainlandEnabled ? "国内直连 · 其余走隧道" : "全部流量经隧道转发";
 
     public MainViewModel()
     {
         DataDirectory = ProfileStore.DefaultDirectory();
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
-        Log.Info($"Tsubasa Desk 0.2.0 启动；数据目录：{DataDirectory}");
+        Log.Info($"Tsubasa Desk 0.3.1 启动；数据目录：{DataDirectory}");
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
         {
@@ -125,7 +151,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         var next = _engine.Snapshot();
         if (next.Phase == _snapshot.Phase && next.Secured == _snapshot.Secured && next.BytesUp == _snapshot.BytesUp &&
             next.BytesDown == _snapshot.BytesDown && next.RttMs == _snapshot.RttMs && next.LossPercent == _snapshot.LossPercent &&
-            next.Error == _snapshot.Error && next.Problem == _snapshot.Problem && next.ProxyAddress == _snapshot.ProxyAddress) return;
+            next.Error == _snapshot.Error && next.Problem == _snapshot.Problem && next.ProxyAddress == _snapshot.ProxyAddress &&
+            next.SmartRouting == _snapshot.SmartRouting) return;
         _snapshot = next;
         LogStateTransition(previous, next);
         UpdateSystemProxy(next);
@@ -225,7 +252,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         if (SelectedProfile is null) return;
         var profile = SelectedProfile.Clone();
         _lastTrafficLog = default;
-        Log.Info($"请求连接节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}。");
+        Log.Info($"请求连接节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；智能分流「绕过大陆」：{(profile.BypassMainland ? "开启" : "关闭")}。");
         try
         {
             await _engine.StartAsync(profile);
@@ -424,25 +451,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public bool SystemProxyManaged => _systemProxy.IsManaged;
     public string SystemProxyRuleText => _systemProxy.IsManaged ? "已接管" : SelectedProfile?.AutoSystemProxy == false ? "已关闭" : "未接管";
     public Brush SystemProxyRuleBrush => new SolidColorBrush((Color)ColorConverter.ConvertFromString(_systemProxy.IsManaged ? "#45E0C0" : "#8CA5C3"));
-    public string ProxyHint => _snapshot.Phase == EnginePhase.Running && _snapshot.Secured
-        ? _systemProxy.IsManaged
-            ? $"Windows 系统代理已由 Tsubasa 接管；浏览器等遵循系统代理的应用会自动经加密隧道访问网络。当前代理 {_snapshot.ProxyAddress}。"
-            : SelectedProfile?.AutoSystemProxy == false
-                ? $"此节点已关闭自动系统代理，Windows 设置未被修改。请将需要代理的应用指向 {_snapshot.ProxyAddress}。"
-                : _proxyAttempted && !string.IsNullOrWhiteSpace(_systemProxyMessage)
-                    ? _systemProxyMessage
-                    : $"加密隧道已就绪，正在准备接管 Windows 系统代理；当前本地代理 {_snapshot.ProxyAddress}。"
-        : _snapshot.Phase == EnginePhase.Running
-            ? "核心已启动，正在与节点握手；加密隧道就绪后才会提供可用的本地代理。"
-            : _snapshot.Phase == EnginePhase.Starting
-                ? "正在启动核心并准备隧道；握手完成后才会公布本地代理地址。"
-                : _snapshot.Phase == EnginePhase.Faulted
-                    ? "核心已停止，本地代理当前不可用。请点击右上角「运行日志」查看原因后重试。"
-                    : _systemProxy.IsManaged
-                        ? "隧道已断开，正在等待恢复原来的 Windows 系统代理设置。"
-                        : !string.IsNullOrWhiteSpace(_systemProxyMessage)
+    public string ProxyHint
+    {
+        get
+        {
+            var routing = _snapshot.Phase == EnginePhase.Running && _snapshot.Secured
+                ? (_snapshot.SmartRouting
+                    ? "已启用绕过大陆：Google 与境外经隧道，国内及私有地址直连。"
+                    : "未启用绕过大陆：全部代理流量经隧道。")
+                : "";
+            var status = _snapshot.Phase == EnginePhase.Running && _snapshot.Secured
+                ? _systemProxy.IsManaged
+                    ? $"Windows 系统代理已由 Tsubasa 接管；当前代理 {_snapshot.ProxyAddress}。"
+                    : SelectedProfile?.AutoSystemProxy == false
+                        ? $"此节点已关闭自动系统代理，Windows 设置未被修改。请将需要代理的应用指向 {_snapshot.ProxyAddress}。"
+                        : _proxyAttempted && !string.IsNullOrWhiteSpace(_systemProxyMessage)
                             ? _systemProxyMessage
-                            : "连接成功后自动接管 Windows 系统代理，断开时恢复原设置；仅影响遵循系统代理的应用，不修改全局路由。";
+                            : $"加密隧道已就绪，正在准备接管 Windows 系统代理；当前本地代理 {_snapshot.ProxyAddress}。"
+                : _snapshot.Phase == EnginePhase.Running
+                    ? "核心已启动，正在与节点握手；加密隧道就绪后才会提供可用的本地代理。"
+                    : _snapshot.Phase == EnginePhase.Starting
+                        ? "正在启动核心并准备隧道；握手完成后才会公布本地代理地址。"
+                        : _snapshot.Phase == EnginePhase.Faulted
+                            ? "核心已停止，本地代理当前不可用。请点击右上角「运行日志」查看原因后重试。"
+                            : _systemProxy.IsManaged
+                                ? "隧道已断开，正在等待恢复原来的 Windows 系统代理设置。"
+                                : !string.IsNullOrWhiteSpace(_systemProxyMessage)
+                                    ? _systemProxyMessage
+                                    : "连接成功后自动接管 Windows 系统代理，断开时恢复原设置；仅影响遵循系统代理的应用，不修改全局路由。";
+            return string.IsNullOrEmpty(routing) ? status : $"{status} {routing}";
+        }
+    }
     public string VersionText => string.IsNullOrEmpty(_snapshot.ControlVersion) ? "核心待命" : $"核心 v{_snapshot.ControlVersion}";
     public string TunnelSummary => SelectedProfile is null ? "" : $"{SelectedProfile.Transport.ToUpperInvariant()} · {SelectedProfile.FecStateText} FEC · {SelectedProfile.ObfsStateText} TLS";
 
