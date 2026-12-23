@@ -34,12 +34,12 @@ public partial class TextPromptWindow : Window
         ConfirmButton.IsEnabled = error is null && !string.IsNullOrWhiteSpace(raw);
         if (error is null)
         {
-            FeedbackText.Foreground = (Brush)FindResource("SecondaryTextBrush");
+            FeedbackText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "SecondaryTextBrush");
             FeedbackText.Text = raw.Length > 0 ? "名称会在节点列表、主面板和分享链接中使用。" : "请输入一个名称。";
         }
         else
         {
-            FeedbackText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF9CAC"));
+            FeedbackText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "ErrorTextBrush");
             FeedbackText.Text = error;
         }
     }

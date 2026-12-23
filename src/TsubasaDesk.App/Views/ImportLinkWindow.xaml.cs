@@ -34,7 +34,7 @@ public partial class ImportLinkWindow : Window
             _parsed = null;
             PreviewPanel.Visibility = Visibility.Collapsed;
             ImportButton.IsEnabled = false;
-            SetFeedback("等待粘贴链接。你的节点密码不会显示在预览中。", "#E946", "#8AA4C2", "#101D32", "#233957");
+            SetFeedback("等待粘贴链接。你的节点密码不会显示在预览中。", "#E946", "FeedbackNeutralForegroundBrush", "FeedbackNeutralBackgroundBrush", "FeedbackNeutralBorderBrush");
             return;
         }
         if (LinkCodec.TryDecode(raw, out var profile, out var error) && profile is not null)
@@ -44,26 +44,25 @@ public partial class ImportLinkWindow : Window
             PreviewPanel.DataContext = profile;
             PreviewPanel.Visibility = Visibility.Visible;
             ImportButton.IsEnabled = true;
-            SetFeedback("链接解析成功。请确认下面的节点信息，再导入本机。", "#E73E", "#6FE6D0", "#122B3A", "#2D696C");
+            SetFeedback("链接解析成功。请确认下面的节点信息，再导入本机。", "#E73E", "FeedbackSuccessForegroundBrush", "FeedbackSuccessBackgroundBrush", "FeedbackSuccessBorderBrush");
         }
         else
         {
             _parsed = null;
             PreviewPanel.Visibility = Visibility.Collapsed;
             ImportButton.IsEnabled = false;
-            SetFeedback(error ?? "无法识别这条分享链接。", "#E783", "#FF9CAC", "#2B1728", "#69394D");
+            SetFeedback(error ?? "无法识别这条分享链接。", "#E783", "FeedbackErrorForegroundBrush", "FeedbackErrorBackgroundBrush", "FeedbackErrorBorderBrush");
         }
     }
 
-    private void SetFeedback(string text, string glyph, string foreground, string background, string border)
+    private void SetFeedback(string text, string glyph, string foregroundKey, string backgroundKey, string borderKey)
     {
         FeedbackText.Text = text;
         FeedbackGlyph.Text = char.ConvertFromUtf32(Convert.ToInt32(glyph.TrimStart('#'), 16));
-        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(foreground));
-        FeedbackGlyph.Foreground = brush;
-        FeedbackText.Foreground = foreground == "#8AA4C2" ? (Brush)FindResource("SecondaryTextBrush") : brush;
-        FeedbackPanel.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(background));
-        FeedbackPanel.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(border));
+        FeedbackGlyph.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, foregroundKey);
+        FeedbackText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, foregroundKey == "FeedbackNeutralForegroundBrush" ? "SecondaryTextBrush" : foregroundKey);
+        FeedbackPanel.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, backgroundKey);
+        FeedbackPanel.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, borderKey);
     }
 
     private void Paste_Click(object sender, RoutedEventArgs e)
@@ -71,12 +70,12 @@ public partial class ImportLinkWindow : Window
         try
         {
             var text = Clipboard.GetText();
-            if (string.IsNullOrWhiteSpace(text)) { SetFeedback("剪贴板中没有可粘贴的文本。", "#E783", "#FF9CAC", "#2B1728", "#69394D"); return; }
+            if (string.IsNullOrWhiteSpace(text)) { SetFeedback("剪贴板中没有可粘贴的文本。", "#E783", "FeedbackErrorForegroundBrush", "FeedbackErrorBackgroundBrush", "FeedbackErrorBorderBrush"); return; }
             LinkInput.Text = text.Trim();
             LinkInput.CaretIndex = LinkInput.Text.Length;
             LinkInput.Focus();
         }
-        catch (Exception) { SetFeedback("暂时无法读取剪贴板，请直接用 Ctrl+V 粘贴。", "#E783", "#FF9CAC", "#2B1728", "#69394D"); }
+        catch (Exception) { SetFeedback("暂时无法读取剪贴板，请直接用 Ctrl+V 粘贴。", "#E783", "FeedbackErrorForegroundBrush", "FeedbackErrorBackgroundBrush", "FeedbackErrorBorderBrush"); }
     }
 
     private void Import_Click(object sender, RoutedEventArgs e)

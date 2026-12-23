@@ -4,13 +4,13 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:local="clr-namespace:TsubasaDesk.App"
         Title="Tsubasa Desk" Icon="Assets/logo.ico" Width="1280" Height="850" MinWidth="1120" MinHeight="720"
-        WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True"
-        ResizeMode="CanResize" Background="Transparent" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="False"
+        ResizeMode="CanResize" Background="{DynamicResource BgBrush}" UseLayoutRounding="True"
         SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
-        FontFamily="{StaticResource UiFont}" Foreground="{StaticResource TextBrush}"
+        FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}"
         StateChanged="Window_StateChanged">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="7" GlassFrameThickness="0" CornerRadius="20" UseAeroCaptionButtons="False"/>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
         <local:AvatarBrushConverter x:Key="AvatarBrush"/>
@@ -18,11 +18,8 @@
             <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.16"/>
         </Storyboard>
     </Window.Resources>
-    <Border x:Name="RootBorder" Margin="14" CornerRadius="22" Background="{StaticResource BgBrush}"
-            BorderBrush="#2A3D5A" BorderThickness="1">
-        <Border.Effect>
-            <DropShadowEffect Color="#02060D" BlurRadius="30" ShadowDepth="5" Opacity="0.58" Direction="270"/>
-        </Border.Effect>
+    <Border x:Name="RootBorder" Margin="0" CornerRadius="0" Background="{DynamicResource BgBrush}"
+            BorderBrush="{DynamicResource T_2A3D5A}" BorderThickness="1">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="292"/>
@@ -30,8 +27,8 @@
             </Grid.ColumnDefinitions>
 
             <!-- SIDEBAR -->
-            <Border Grid.Column="0" Background="#0A1222" CornerRadius="21,0,0,21"
-                    BorderBrush="#1D2C44" BorderThickness="0,0,1,0">
+            <Border Grid.Column="0" Background="{DynamicResource T_0A1222}" CornerRadius="0"
+                    BorderBrush="{DynamicResource T_1D2C44}" BorderThickness="0,0,1,0">
                 <Grid Margin="20,25,19,22">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -55,24 +52,24 @@
                         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Tsubasa" FontFamily="{StaticResource DisplayFont}" FontSize="23" FontWeight="Bold"
-                                           Foreground="#F4F8FE" VerticalAlignment="Center"/>
-                                <Border Background="#173B48" CornerRadius="6" Padding="6,2" Margin="7,3,0,0" VerticalAlignment="Center">
+                                           Foreground="{DynamicResource T_F4F8FE}" VerticalAlignment="Center"/>
+                                <Border Background="{DynamicResource T_173B48}" CornerRadius="6" Padding="6,2" Margin="7,3,0,0" VerticalAlignment="Center">
                                     <TextBlock Text="DESK" FontFamily="{StaticResource DisplayFont}" FontSize="9" FontWeight="Bold"
-                                                Foreground="{StaticResource AccentBrush}"/>
+                                                Foreground="{DynamicResource AccentBrush}"/>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="轻盈 · 稳定 · 自在抵达" FontSize="11" Foreground="{StaticResource MutedTextBrush}" Margin="1,5,0,0"/>
+                            <TextBlock Text="轻盈 · 稳定 · 自在抵达" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="1,5,0,0"/>
                         </StackPanel>
                     </Grid>
 
                     <!-- Nodes heading -->
                     <Grid Grid.Row="1" Margin="5,31,0,15">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="我的节点" FontSize="15" FontWeight="SemiBold" Foreground="#E8F1FB"/>
-                            <TextBlock Text="{Binding NodeCountText}" FontSize="11" Foreground="{StaticResource MutedTextBrush}" Margin="0,4,0,0"/>
+                            <TextBlock Text="我的节点" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource T_E8F1FB}"/>
+                            <TextBlock Text="{Binding NodeCountText}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0"/>
                         </StackPanel>
                         <Button HorizontalAlignment="Right" Style="{StaticResource BaseButton}" Click="ImportLink_Click" AutomationProperties.Name="从分享链接导入"
-                                Background="#163341" BorderBrush="#2C6B68" Foreground="#8DF4DD" Padding="12,8" ToolTip="从 tsubasa:// 分享链接导入节点">
+                                Background="{DynamicResource T_163341}" BorderBrush="{DynamicResource T_2C6B68}" Foreground="{DynamicResource T_8DF4DD}" Padding="12,8" ToolTip="从 tsubasa:// 分享链接导入节点">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="＋" FontSize="15" FontWeight="SemiBold" Margin="0,-1,3,0"/>
                                 <TextBlock Text="导入" FontSize="12" FontWeight="SemiBold"/>
@@ -91,7 +88,7 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid>
-                                    <Border x:Name="Card" CornerRadius="15" Background="#0F1A2C" BorderBrush="#1C2C45" BorderThickness="1" Padding="12">
+                                    <Border x:Name="Card" CornerRadius="15" Background="{DynamicResource T_0F1A2C}" BorderBrush="{DynamicResource T_1C2C45}" BorderThickness="1" Padding="12">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
@@ -100,29 +97,29 @@
                                             </Grid.ColumnDefinitions>
                                             <Border Width="42" Height="42" CornerRadius="13" Background="{Binding AvatarIndex, Converter={StaticResource AvatarBrush}}">
                                                 <TextBlock Text="{Binding Initials}" FontFamily="{StaticResource DisplayFont}" FontSize="14" FontWeight="Bold"
-                                                           Foreground="#FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                           Foreground="{DynamicResource T_FFFFFF}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="11,0,4,0" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="#EDF4FC"
+                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource T_EDF4FC}"
                                                            TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding Endpoint}" FontSize="11" Foreground="#7F93AF" Margin="0,4,0,0"
+                                                <TextBlock Text="{Binding Endpoint}" FontSize="11" Foreground="{DynamicResource T_7F93AF}" Margin="0,4,0,0"
                                                            TextTrimming="CharacterEllipsis" FontFamily="{StaticResource MonoFont}"/>
                                             </StackPanel>
-                                            <Ellipse x:Name="Signal" Grid.Column="2" Width="7" Height="7" Fill="#314560" VerticalAlignment="Top" Margin="0,6,1,0"/>
+                                            <Ellipse x:Name="Signal" Grid.Column="2" Width="7" Height="7" Fill="{DynamicResource T_314560}" VerticalAlignment="Top" Margin="0,6,1,0"/>
                                         </Grid>
                                     </Border>
-                                    <Border x:Name="AccentLine" Width="3" Height="26" CornerRadius="2" Background="#45E0C0" HorizontalAlignment="Left"
+                                    <Border x:Name="AccentLine" Width="3" Height="26" CornerRadius="2" Background="{DynamicResource T_45E0C0}" HorizontalAlignment="Left"
                                             VerticalAlignment="Center" Margin="-2,0,0,0" Visibility="Collapsed"/>
                                 </Grid>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                        <Setter TargetName="Card" Property="Background" Value="#122238"/>
-                                        <Setter TargetName="Card" Property="BorderBrush" Value="#28415F"/>
+                                        <Setter TargetName="Card" Property="Background" Value="{DynamicResource T_122238}"/>
+                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource T_28415F}"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
-                                        <Setter TargetName="Card" Property="Background" Value="#162E44"/>
-                                        <Setter TargetName="Card" Property="BorderBrush" Value="#35837E"/>
-                                        <Setter TargetName="Signal" Property="Fill" Value="#45E0C0"/>
+                                        <Setter TargetName="Card" Property="Background" Value="{DynamicResource T_162E44}"/>
+                                        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource T_35837E}"/>
+                                        <Setter TargetName="Signal" Property="Fill" Value="{DynamicResource T_45E0C0}"/>
                                         <Setter TargetName="AccentLine" Property="Visibility" Value="Visible"/>
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
@@ -132,50 +129,31 @@
 
                     <!-- Privacy card -->
                     <StackPanel Grid.Row="3" Margin="0,12,0,0">
-                        <Border CornerRadius="16" Padding="15,14" BorderBrush="#203752" BorderThickness="1">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#142A3F" Offset="0"/>
-                                    <GradientStop Color="#111C34" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
+                        <Border CornerRadius="16" Padding="15,14" BorderBrush="{DynamicResource T_203752}" BorderThickness="1" Background="{DynamicResource PrivacyGradient}">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
-                                    <Border Width="24" Height="24" CornerRadius="8" Background="#1E45E0C0">
-                                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11" Foreground="#7AEED8"/>
+                                    <Border Width="24" Height="24" CornerRadius="8" Background="{DynamicResource T_1E45E0C0}">
+                                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="11" Foreground="{DynamicResource T_7AEED8}"/>
                                     </Border>
-                                    <TextBlock Text="私密，只属于这台电脑" FontSize="12" FontWeight="SemiBold" Foreground="#D7EAF4"
+                                    <TextBlock Text="私密，只属于这台电脑" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_D7EAF4}"
                                                Margin="8,2,0,0"/>
                                 </StackPanel>
                                 <TextBlock Text="节点凭据使用 Windows DPAPI 加密，仅当前 Windows 账户可解密。" FontSize="11"
-                                           Foreground="#7E94B0" TextWrapping="Wrap" LineHeight="18" Margin="0,9,0,0"/>
+                                           Foreground="{DynamicResource T_7E94B0}" TextWrapping="Wrap" LineHeight="18" Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="Tsubasa Desk 0.3.1  ·  智能分流代理" FontSize="10" Foreground="#49607D" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        <TextBlock Text="Tsubasa Desk 0.4.0  ·  智能分流代理" FontSize="10" Foreground="{DynamicResource T_49607D}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
             <!-- ATMOSPHERE -->
-            <Border Grid.Column="1" CornerRadius="0,21,21,0" ClipToBounds="True" IsHitTestVisible="False">
+            <Border Grid.Column="1" CornerRadius="0" ClipToBounds="True" IsHitTestVisible="False">
                 <Grid>
-                    <Ellipse Width="640" Height="640" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-330,-210,0">
-                        <Ellipse.Fill>
-                            <RadialGradientBrush>
-                                <GradientStop Color="#3435D6C9" Offset="0"/>
-                                <GradientStop Color="#102D79C7" Offset="0.48"/>
-                                <GradientStop Color="#00070D19" Offset="1"/>
-                            </RadialGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
-                    <Ellipse Width="520" Height="520" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-250,0,0,-300">
-                        <Ellipse.Fill>
-                            <RadialGradientBrush>
-                                <GradientStop Color="#228B7CF8" Offset="0"/>
-                                <GradientStop Color="#00070D19" Offset="1"/>
-                            </RadialGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
+                    <Ellipse Width="640" Height="640" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-330,-210,0"
+                             Fill="{DynamicResource AtmosphereAccent}"/>
+                    <Ellipse Width="520" Height="520" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-250,0,0,-300"
+                             Fill="{DynamicResource AtmosphereViolet}"/>
                 </Grid>
             </Border>
 
@@ -189,23 +167,29 @@
                 <!-- Top bar / custom chrome -->
                 <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <StackPanel Orientation="Horizontal" Margin="38,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="控制台" FontSize="13" FontWeight="SemiBold" Foreground="#DCE9F8"/>
-                        <TextBlock Text="/" FontSize="13" Foreground="#415572" Margin="11,0"/>
-                        <TextBlock Text="节点详情" FontSize="13" Foreground="#7F94B1"/>
+                        <TextBlock Text="控制台" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource T_DCE9F8}"/>
+                        <TextBlock Text="/" FontSize="13" Foreground="{DynamicResource T_415572}" Margin="11,0"/>
+                        <TextBlock Text="节点详情" FontSize="13" Foreground="{DynamicResource T_7F94B1}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0">
-                        <Button Style="{StaticResource GhostButton}" Click="Logs_Click" Padding="10,7" Margin="0,0,9,0" ToolTip="查看运行与连接诊断日志" AutomationProperties.Name="运行日志">
+                        <Button Style="{StaticResource GhostButton}" Click="Logs_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="查看运行与连接诊断日志" AutomationProperties.Name="运行日志">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7C3;" FontSize="12" Foreground="#82CDE8" Margin="0,0,6,0"/>
-                                <TextBlock Text="运行日志" FontSize="12" FontWeight="SemiBold" Foreground="#B7CCE4"/>
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7C3;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>
+                                <TextBlock Text="运行日志" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
                             </StackPanel>
                         </Button>
-                        <Border Background="#101D31" BorderBrush="#233957" BorderThickness="1" CornerRadius="14" Padding="11,6" Margin="0,0,17,0">
+                        <Button Style="{StaticResource GhostButton}" Click="Settings_Click" Padding="10,7" Margin="0,0,10,0" ToolTip="外观、自启动与关闭行为" AutomationProperties.Name="设置">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE713;" FontSize="13" Foreground="{DynamicResource T_7ADFD1}" Margin="0,0,6,0"/>
+                                <TextBlock Text="设置" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
+                            </StackPanel>
+                        </Button>
+                        <Border Background="{DynamicResource T_101D31}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="14" Padding="11,6" Margin="0,0,17,0">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="7" Height="7" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold" Foreground="#D7E5F5" Margin="7,0,0,0"/>
-                                <Border Width="1" Height="11" Background="#2A405E" Margin="10,0"/>
-                                <TextBlock Text="{Binding VersionText}" FontSize="11" Foreground="#8096B3" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_D7E5F5}" Margin="7,0,0,0"/>
+                                <Border Width="1" Height="11" Background="{DynamicResource T_2A405E}" Margin="10,0"/>
+                                <TextBlock Text="{Binding VersionText}" FontSize="11" Foreground="{DynamicResource T_8096B3}" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
                         <Button Style="{StaticResource WindowButton}" Click="Minimize_Click" ToolTip="最小化" AutomationProperties.Name="最小化">
@@ -224,7 +208,7 @@
                 <Grid Grid.Row="1" Visibility="{Binding EmptyVisibility}">
                     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-24,0,0">
                         <Grid Width="190" Height="190" HorizontalAlignment="Center">
-                            <Ellipse Width="148" Height="148" Fill="#164486" Opacity="0.48">
+                            <Ellipse Width="148" Height="148" Fill="{DynamicResource T_164486}" Opacity="0.48">
                                 <Ellipse.Effect>
                                     <BlurEffect Radius="44"/>
                                 </Ellipse.Effect>
@@ -237,8 +221,8 @@
                             </Image>
                         </Grid>
                         <TextBlock Text="把 Tsubasa 带到桌面" FontFamily="{StaticResource DisplayFont}" FontSize="35" FontWeight="Bold"
-                                   Foreground="#F2F7FD" HorizontalAlignment="Center" Margin="0,20,0,0"/>
-                        <TextBlock Text="导入一条分享链接，让每一次连接都轻盈、清晰而从容。" FontSize="15" Foreground="#94A8C4"
+                                   Foreground="{DynamicResource T_F2F7FD}" HorizontalAlignment="Center" Margin="0,20,0,0"/>
+                        <TextBlock Text="导入一条分享链接，让每一次连接都轻盈、清晰而从容。" FontSize="15" Foreground="{DynamicResource T_94A8C4}"
                                    HorizontalAlignment="Center" Margin="0,14,0,0"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,29,0,0">
                             <Button Style="{StaticResource PrimaryButton}" Click="ImportLink_Click" Padding="25,15" Margin="0,0,12,0" AutomationProperties.Name="导入分享链接">
@@ -252,62 +236,32 @@
                             </Button>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,28,0,0">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="12" Foreground="#68CDBD"/>
-                            <TextBlock Text="支持 tsubasa://import/v1/ 分享链接 · 凭据以 DPAPI 加密保存在本机" FontSize="12" Foreground="#68809D" Margin="7,0,0,0"/>
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="12" Foreground="{DynamicResource T_68CDBD}"/>
+                            <TextBlock Text="支持 tsubasa://import/v1/ 分享链接 · 凭据以 DPAPI 加密保存在本机" FontSize="12" Foreground="{DynamicResource T_68809D}" Margin="7,0,0,0"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
 
                 <!-- Dashboard -->
                 <ScrollViewer Grid.Row="1" Visibility="{Binding MainVisibility}" VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled" Padding="0" Focusable="False">
-                    <ScrollViewer.Resources>
-                        <Style TargetType="ScrollBar">
-                            <Setter Property="Width" Value="6"/>
-                            <Setter Property="MinWidth" Value="6"/>
-                            <Setter Property="Background" Value="Transparent"/>
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ScrollBar">
-                                        <Track x:Name="PART_Track" IsDirectionReversed="True">
-                                            <Track.DecreaseRepeatButton>
-                                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
-                                            </Track.DecreaseRepeatButton>
-                                            <Track.Thumb>
-                                                <Thumb>
-                                                    <Thumb.Template>
-                                                        <ControlTemplate TargetType="Thumb">
-                                                            <Border Background="#34506F" CornerRadius="3"/>
-                                                        </ControlTemplate>
-                                                    </Thumb.Template>
-                                                </Thumb>
-                                            </Track.Thumb>
-                                            <Track.IncreaseRepeatButton>
-                                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
-                                            </Track.IncreaseRepeatButton>
-                                        </Track>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ScrollViewer.Resources>
-                    <StackPanel Margin="38,8,38,27">
+                              HorizontalScrollBarVisibility="Disabled" Padding="0" Focusable="False" PanningMode="VerticalOnly">
+                    <StackPanel Margin="38,8,24,27">
 
                         <!-- Node heading & connect -->
                         <Grid>
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding SelectedProfile.Name}" FontFamily="{StaticResource DisplayFont}" FontSize="35" FontWeight="Bold"
-                                               Foreground="#F3F8FE"/>
-                                    <Border Background="#1D2A41" CornerRadius="8" Padding="9,4" Margin="14,8,0,0" VerticalAlignment="Center">
-                                        <TextBlock Text="当前节点" FontSize="11" Foreground="#A6BBD6"/>
+                                               Foreground="{DynamicResource T_F3F8FE}"/>
+                                    <Border Background="{DynamicResource T_1D2A41}" CornerRadius="8" Padding="9,4" Margin="14,8,0,0" VerticalAlignment="Center">
+                                        <TextBlock Text="当前节点" FontSize="11" Foreground="{DynamicResource T_A6BBD6}"/>
                                     </Border>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="1,9,0,0">
-                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE774;" FontSize="12" Foreground="#6F88A6"/>
-                                    <TextBlock Text="{Binding SelectedProfile.Endpoint}" FontFamily="{StaticResource MonoFont}" FontSize="13" Foreground="#92A9C5" Margin="7,0,0,0"/>
-                                    <Ellipse Width="3" Height="3" Fill="#516782" Margin="12,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding DetailSummary}" FontSize="12" Foreground="#748BA8"/>
+                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE774;" FontSize="12" Foreground="{DynamicResource T_6F88A6}"/>
+                                    <TextBlock Text="{Binding SelectedProfile.Endpoint}" FontFamily="{StaticResource MonoFont}" FontSize="13" Foreground="{DynamicResource T_92A9C5}" Margin="7,0,0,0"/>
+                                    <Ellipse Width="3" Height="3" Fill="{DynamicResource T_516782}" Margin="12,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding DetailSummary}" FontSize="12" Foreground="{DynamicResource T_748BA8}"/>
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
@@ -321,17 +275,17 @@
                                 <Button Style="{StaticResource PrimaryButton}" Visibility="{Binding IdleConnectVisibility}" IsEnabled="{Binding CanPressConnect}" AutomationProperties.Name="启动连接"
                                         Click="ToggleConnection_Click" Padding="24,15" MinWidth="166" ToolTip="启动 Yamabiko 并开启本机代理">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="12" Foreground="#06231F" Margin="0,1,10,0"/>
-                                        <TextBlock Text="{Binding IdleConnectLabel}" FontSize="14" FontWeight="Bold" Foreground="#06231F"/>
+                                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="12" Foreground="{DynamicResource T_06231F}" Margin="0,1,10,0"/>
+                                        <TextBlock Text="{Binding IdleConnectLabel}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource T_06231F}"/>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
                         </Grid>
 
                         <!-- Connection hero -->
-                        <Border CornerRadius="25" Margin="0,22,0,0" Height="224" BorderBrush="#29445F" BorderThickness="1" Background="{StaticResource HeroGradient}" ClipToBounds="True">
+                        <Border CornerRadius="25" Margin="0,22,0,0" Height="224" BorderBrush="{DynamicResource T_29445F}" BorderThickness="1" Background="{DynamicResource HeroGradient}" ClipToBounds="True">
                             <Grid>
-                                <Border Background="{StaticResource HeroGlow}" CornerRadius="24"/>
+                                <Border Background="{DynamicResource HeroGlow}" CornerRadius="24"/>
                                 <Ellipse Width="322" Height="322" Stroke="{Binding HeroAccentBrush}" StrokeThickness="1" Opacity="0.09"
                                          HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-68,0"/>
                                 <Ellipse Width="245" Height="245" Stroke="{Binding HeroAccentBrush}" StrokeThickness="1" Opacity="0.12"
@@ -349,21 +303,21 @@
                                             </StackPanel>
                                         </Border>
                                         <TextBlock Text="{Binding HeroTitle}" FontFamily="{StaticResource DisplayFont}" FontSize="36" FontWeight="Bold"
-                                                   Foreground="#F6FBFF" Margin="0,14,0,0"/>
-                                        <TextBlock Text="{Binding HeroSubtitle}" FontSize="14" Foreground="#A9BDD5" TextWrapping="Wrap" MaxWidth="540"
+                                                   Foreground="{DynamicResource T_F6FBFF}" Margin="0,14,0,0"/>
+                                        <TextBlock Text="{Binding HeroSubtitle}" FontSize="14" Foreground="{DynamicResource T_A9BDD5}" TextWrapping="Wrap" MaxWidth="540"
                                                    HorizontalAlignment="Left" LineHeight="23" Margin="0,9,0,0"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2,14,0">
                                         <Grid Width="165" Height="165">
-                                            <Ellipse Stroke="#263F5C" StrokeThickness="8" Fill="#0B192B" Opacity="0.88"/>
+    <Ellipse Stroke="{DynamicResource T_263F5C}" StrokeThickness="8" Fill="{DynamicResource T_0B192B}" Opacity="0.88"/>
                                             <Ellipse Stroke="{Binding HeroAccentBrush}" StrokeThickness="2.5" StrokeDashArray="1 6" StrokeDashCap="Round" Opacity="0.85"/>
                                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                                 <TextBlock Text="{Binding RttText}" FontFamily="{StaticResource DisplayFont}" FontSize="45" FontWeight="Bold"
-                                                           Foreground="#F7FBFF" HorizontalAlignment="Center"/>
-                                                <TextBlock Text="毫秒延迟" FontSize="11" Foreground="#8DA6C3" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                                           Foreground="{DynamicResource T_F7FBFF}" HorizontalAlignment="Center"/>
+                                                <TextBlock Text="毫秒延迟" FontSize="11" Foreground="{DynamicResource T_8DA6C3}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                             </StackPanel>
                                         </Grid>
-                                        <TextBlock Text="PING  ·  LIVE" FontFamily="{StaticResource DisplayFont}" FontSize="9" Foreground="#6E8AA8"
+                                        <TextBlock Text="PING  ·  LIVE" FontFamily="{StaticResource DisplayFont}" FontSize="9" Foreground="{DynamicResource T_6E8AA8}"
                                                     HorizontalAlignment="Center" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Grid>
@@ -372,66 +326,66 @@
 
                         <!-- Live metrics -->
                         <UniformGrid Columns="4" Margin="0,17,0,0">
-                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="#21334D" BorderThickness="1" CornerRadius="18" Padding="16,16" Margin="0,0,12,0">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_21334D}" BorderThickness="1" CornerRadius="18" Padding="16,16" Margin="0,0,12,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="38" Height="38" CornerRadius="12" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Center">
-                                        <TextBlock Text="◷" FontFamily="Segoe UI Symbol" FontSize="18" Foreground="#55DFC8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Center">
+                                        <TextBlock Text="◷" FontFamily="Segoe UI Symbol" FontSize="18" Foreground="{DynamicResource T_55DFC8}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBlock Text="实时延迟" FontSize="11" Foreground="#7F96B2"/>
+                                        <TextBlock Text="实时延迟" FontSize="11" Foreground="{DynamicResource T_7F96B2}"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                            <TextBlock Text="{Binding RttText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="#F0F6FD"/>
-                                            <TextBlock Text="ms" FontSize="11" Foreground="#7F96B2" Margin="5,0,0,5" VerticalAlignment="Bottom"/>
+                                            <TextBlock Text="{Binding RttText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource T_F0F6FD}"/>
+                                            <TextBlock Text="ms" FontSize="11" Foreground="{DynamicResource T_7F96B2}" Margin="5,0,0,5" VerticalAlignment="Bottom"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </Grid>
                             </Border>
-                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="#21334D" BorderThickness="1" CornerRadius="18" Padding="16,16" Margin="0,0,12,0">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_21334D}" BorderThickness="1" CornerRadius="18" Padding="16,16" Margin="0,0,12,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="38" Height="38" CornerRadius="12" Background="{StaticResource VioletSoftBrush}" VerticalAlignment="Center">
-                                        <TextBlock Text="％" FontFamily="Segoe UI Symbol" FontSize="15" Foreground="#B4A2FF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource VioletSoftBrush}" VerticalAlignment="Center">
+                                        <TextBlock Text="％" FontFamily="Segoe UI Symbol" FontSize="15" Foreground="{DynamicResource T_B4A2FF}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBlock Text="丢包率" FontSize="11" Foreground="#7F96B2"/>
-                                        <TextBlock Text="{Binding LossText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="#F0F6FD" Margin="0,4,0,0"/>
+                                        <TextBlock Text="丢包率" FontSize="11" Foreground="{DynamicResource T_7F96B2}"/>
+                                        <TextBlock Text="{Binding LossText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource T_F0F6FD}" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Grid>
                             </Border>
-                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="#21334D" BorderThickness="1" CornerRadius="18" Padding="16,16" Margin="0,0,12,0">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_21334D}" BorderThickness="1" CornerRadius="18" Padding="16,16" Margin="0,0,12,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="38" Height="38" CornerRadius="12" Background="{StaticResource BlueSoftBrush}" VerticalAlignment="Center">
-                                        <TextBlock Text="↓" FontFamily="Segoe UI Symbol" FontSize="19" Foreground="#79B6FF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource BlueSoftBrush}" VerticalAlignment="Center">
+                                        <TextBlock Text="↓" FontFamily="Segoe UI Symbol" FontSize="19" Foreground="{DynamicResource T_79B6FF}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBlock Text="已接收" FontSize="11" Foreground="#7F96B2"/>
-                                        <TextBlock Text="{Binding DownText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="#F0F6FD" Margin="0,4,0,0"/>
+                                        <TextBlock Text="已接收" FontSize="11" Foreground="{DynamicResource T_7F96B2}"/>
+                                        <TextBlock Text="{Binding DownText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource T_F0F6FD}" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Grid>
                             </Border>
-                            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="#21334D" BorderThickness="1" CornerRadius="18" Padding="16,16">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_21334D}" BorderThickness="1" CornerRadius="18" Padding="16,16">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="38" Height="38" CornerRadius="12" Background="#1FF7B955" VerticalAlignment="Center">
-                                        <TextBlock Text="↑" FontFamily="Segoe UI Symbol" FontSize="19" Foreground="#FFD180" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Width="38" Height="38" CornerRadius="12" Background="{DynamicResource T_1FF7B955}" VerticalAlignment="Center">
+                                        <TextBlock Text="↑" FontFamily="Segoe UI Symbol" FontSize="19" Foreground="{DynamicResource T_FFD180}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                                        <TextBlock Text="已发送" FontSize="11" Foreground="#7F96B2"/>
-                                        <TextBlock Text="{Binding UpText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="#F0F6FD" Margin="0,4,0,0"/>
+                                        <TextBlock Text="已发送" FontSize="11" Foreground="{DynamicResource T_7F96B2}"/>
+                                        <TextBlock Text="{Binding UpText}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource T_F0F6FD}" Margin="0,4,0,0"/>
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -443,23 +397,23 @@
                                 <ColumnDefinition Width="1.33*"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Grid.Column="0" Background="{StaticResource SurfaceBrush}" BorderBrush="#21334D" BorderThickness="1" CornerRadius="20" Padding="23,20" Margin="0,0,8,0">
+                            <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_21334D}" BorderThickness="1" CornerRadius="20" Padding="23,20" Margin="0,0,8,0">
                                 <StackPanel>
                                     <Grid>
                                         <StackPanel Orientation="Horizontal">
-                                            <Border Width="29" Height="29" CornerRadius="9" Background="#1B314B">
-                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE713;" FontSize="13" Foreground="#7ADFD1"/>
+                                            <Border Width="29" Height="29" CornerRadius="9" Background="{DynamicResource T_1B314B}">
+                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE713;" FontSize="13" Foreground="{DynamicResource T_7ADFD1}"/>
                                             </Border>
-                                            <TextBlock Text="连接配置" FontSize="15" FontWeight="SemiBold" Foreground="#E9F2FC" Margin="9,4,0,0"/>
+                                            <TextBlock Text="连接配置" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}" Margin="9,4,0,0"/>
                                         </StackPanel>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <TextBlock Text="自动系统代理" FontSize="11" Foreground="#90A8C4" VerticalAlignment="Center" Margin="0,0,7,0"
+                                            <TextBlock Text="自动系统代理" FontSize="11" Foreground="{DynamicResource T_90A8C4}" VerticalAlignment="Center" Margin="0,0,7,0"
                                                        ToolTip="连接成功后自动接管 Windows 系统代理，断开时恢复原设置"/>
                                             <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoSystemProxyEnabled, Mode=TwoWay}" IsEnabled="{Binding CanModify}"
                                                       VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="连接成功后自动接管 Windows 系统代理，断开时恢复原设置"
                                                       AutomationProperties.Name="自动接管 Windows 系统代理"/>
                                             <Button Style="{StaticResource GhostButton}" Click="Edit_Click" IsEnabled="{Binding CanModify}" AutomationProperties.Name="编辑配置"
-                                                    Padding="10,5" FontSize="12" Foreground="#7BDDD0" ToolTip="编辑当前节点">
+                                                    Padding="10,5" FontSize="12" Foreground="{DynamicResource T_7BDDD0}" ToolTip="编辑当前节点">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="11" Margin="0,0,6,0"/>
                                                     <TextBlock Text="编辑配置" FontSize="12" FontWeight="SemiBold"/>
@@ -468,7 +422,7 @@
                                         </StackPanel>
                                     </Grid>
 
-                                    <Border Height="1" Background="#1D2D46" Margin="0,14,0,13"/>
+                                    <Border Height="1" Background="{DynamicResource T_1D2D46}" Margin="0,14,0,13"/>
 
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -477,20 +431,20 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="服务器地址" FontSize="11" Foreground="#7088A5"/>
-                                            <TextBlock Text="{Binding SelectedProfile.Endpoint}" FontFamily="{StaticResource MonoFont}" FontSize="13.5" Foreground="#E7F0FA" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="服务器地址" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
+                                            <TextBlock Text="{Binding SelectedProfile.Endpoint}" FontFamily="{StaticResource MonoFont}" FontSize="13.5" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Margin="22,0,0,0">
-                                            <TextBlock Text="传输协议" FontSize="11" Foreground="#7088A5"/>
-                                            <TextBlock Text="{Binding SelectedProfile.TransportBadge}" FontSize="13.5" FontWeight="SemiBold" Foreground="#E7F0FA" Margin="0,6,0,0"/>
+                                            <TextBlock Text="传输协议" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
+                                            <TextBlock Text="{Binding SelectedProfile.TransportBadge}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Margin="30,0,0,0">
-                                            <TextBlock Text="并发路径" FontSize="11" Foreground="#7088A5"/>
-                                            <TextBlock Text="{Binding SelectedProfile.PathsText}" FontSize="13.5" FontWeight="SemiBold" Foreground="#E7F0FA" Margin="0,6,0,0"/>
+                                            <TextBlock Text="并发路径" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
+                                            <TextBlock Text="{Binding SelectedProfile.PathsText}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Grid>
 
-                                    <Border Height="1" Background="#16263D" Margin="0,14,0,12"/>
+                                    <Border Height="1" Background="{DynamicResource T_16263D}" Margin="0,14,0,12"/>
 
                                     <Grid>
                                         <Grid.ColumnDefinitions>
@@ -499,32 +453,32 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0">
-                                            <TextBlock Text="隧道地址" FontSize="11" Foreground="#7088A5"/>
-                                            <TextBlock Text="{Binding SelectedProfile.TunAddr}" FontFamily="{StaticResource MonoFont}" FontSize="13.5" Foreground="#E7F0FA" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="隧道地址" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
+                                            <TextBlock Text="{Binding SelectedProfile.TunAddr}" FontFamily="{StaticResource MonoFont}" FontSize="13.5" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Margin="22,0,0,0">
-                                            <TextBlock Text="FEC 纠错" FontSize="11" Foreground="#7088A5"/>
-                                            <TextBlock Text="{Binding SelectedProfile.FecStateText}" FontSize="13.5" FontWeight="SemiBold" Foreground="#E7F0FA" Margin="0,6,0,0"/>
+                                            <TextBlock Text="FEC 纠错" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
+                                            <TextBlock Text="{Binding SelectedProfile.FecStateText}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Margin="30,0,0,0">
-                                            <TextBlock Text="TLS 混淆" FontSize="11" Foreground="#7088A5"/>
-                                            <TextBlock Text="{Binding SelectedProfile.ObfsStateText}" FontSize="13.5" FontWeight="SemiBold" Foreground="#E7F0FA" Margin="0,6,0,0"/>
+                                            <TextBlock Text="TLS 混淆" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
+                                            <TextBlock Text="{Binding SelectedProfile.ObfsStateText}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Grid>
 
-                                    <Border Height="1" Background="#16263D" Margin="0,14,0,12"/>
+                                    <Border Height="1" Background="{DynamicResource T_16263D}" Margin="0,14,0,12"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="27" Height="27" CornerRadius="9" Background="#1B314B" VerticalAlignment="Center">
-                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE774;" FontSize="13" Foreground="#7ADFD1"/>
+                                        <Border Width="27" Height="27" CornerRadius="9" Background="{DynamicResource T_1B314B}" VerticalAlignment="Center">
+                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE774;" FontSize="13" Foreground="{DynamicResource T_7ADFD1}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center">
-                                            <TextBlock Text="绕过大陆" FontSize="12" FontWeight="SemiBold" Foreground="#CDE2F4"/>
-                                            <TextBlock Text="{Binding BypassMainlandSummary}" FontSize="10.5" Foreground="#7E99B7" Margin="0,3,0,0"/>
+                                            <TextBlock Text="绕过大陆" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_CDE2F4}"/>
+                                            <TextBlock Text="{Binding BypassMainlandSummary}" FontSize="10.5" Foreground="{DynamicResource T_7E99B7}" Margin="0,3,0,0"/>
                                         </StackPanel>
                                         <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding BypassMainlandEnabled, Mode=TwoWay}" IsEnabled="{Binding CanModify}"
                                                   VerticalAlignment="Center" ToolTip="参考 v2rayN「绕过大陆」：Google 优先代理，国内及私有地址直连，其余境外地址默认代理"
@@ -533,60 +487,60 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="1" Background="{StaticResource SurfaceBrush}" BorderBrush="#21334D" BorderThickness="1" CornerRadius="20" Padding="21,20" Margin="8,0,0,0">
+                            <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_21334D}" BorderThickness="1" CornerRadius="20" Padding="21,20" Margin="8,0,0,0">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Border Width="29" Height="29" CornerRadius="9" Background="#1D2C4B">
-                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8B7;" FontSize="13" Foreground="#A7B5FF"/>
+                                        <Border Width="29" Height="29" CornerRadius="9" Background="{DynamicResource T_1D2C4B}">
+                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8B7;" FontSize="13" Foreground="{DynamicResource T_A7B5FF}"/>
                                         </Border>
-                                        <TextBlock Text="节点操作" FontSize="15" FontWeight="SemiBold" Foreground="#E9F2FC" Margin="9,4,0,0"/>
+                                        <TextBlock Text="节点操作" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}" Margin="9,4,0,0"/>
                                     </StackPanel>
 
                                     <UniformGrid Columns="2" Margin="0,17,0,0">
                                         <Button Style="{StaticResource SoftButton}" Click="CopyLink_Click" Margin="0,0,5,9" Padding="12,12" ToolTip="复制包含凭据的完整分享链接" AutomationProperties.Name="复制分享链接">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8C8;" FontSize="14" Foreground="#73E3D0"/>
+                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8C8;" FontSize="14" Foreground="{DynamicResource T_73E3D0}"/>
                                                 <TextBlock Text="复制分享链接" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource SoftButton}" Click="Edit_Click" IsEnabled="{Binding CanModify}" Margin="5,0,0,9" Padding="12,12" ToolTip="编辑地址、密码与纠错选项" AutomationProperties.Name="编辑节点配置">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="13" Foreground="#8FC8FF"/>
+                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="13" Foreground="{DynamicResource T_8FC8FF}"/>
                                                 <TextBlock Text="编辑配置" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource SoftButton}" Click="Rename_Click" IsEnabled="{Binding CanModify}" Margin="0,0,5,0" Padding="12,12" ToolTip="只修改节点显示名称" AutomationProperties.Name="重命名节点">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="Aa" FontFamily="{StaticResource DisplayFont}" FontSize="13" FontWeight="SemiBold" Foreground="#FFD180" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Aa" FontFamily="{StaticResource DisplayFont}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource T_FFD180}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 <TextBlock Text="重命名" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
-                                        <Button Style="{StaticResource SoftButton}" Click="Delete_Click" IsEnabled="{Binding CanModify}" Margin="5,0,0,0" Padding="12,12" Foreground="#FFADB9" Background="#291C30" ToolTip="从此电脑移除这个节点" AutomationProperties.Name="移除节点">
+                                        <Button Style="{StaticResource SoftButton}" Click="Delete_Click" IsEnabled="{Binding CanModify}" Margin="5,0,0,0" Padding="12,12" Foreground="{DynamicResource T_FFADB9}" Background="{DynamicResource T_291C30}" ToolTip="从此电脑移除这个节点" AutomationProperties.Name="移除节点">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74D;" FontSize="13" Foreground="#FB8294"/>
-                                                <TextBlock Text="移除节点" FontSize="12" FontWeight="SemiBold" Foreground="#FFBAC4" Margin="8,0,0,0"/>
+                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74D;" FontSize="13" Foreground="{DynamicResource T_FB8294}"/>
+                                                <TextBlock Text="移除节点" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_FFBAC4}" Margin="8,0,0,0"/>
                                             </StackPanel>
                                         </Button>
                                     </UniformGrid>
 
-                                    <Border Height="1" Background="#1D2D46" Margin="0,15,0,12"/>
+                                    <Border Height="1" Background="{DynamicResource T_1D2D46}" Margin="0,15,0,12"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="27" Height="27" CornerRadius="9" Background="#163D45" VerticalAlignment="Top">
-                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE968;" FontSize="13" Foreground="#6FE6D0"/>
+                                        <Border Width="27" Height="27" CornerRadius="9" Background="{DynamicResource T_163D45}" VerticalAlignment="Top">
+                                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE968;" FontSize="13" Foreground="{DynamicResource T_6FE6D0}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" Margin="9,0,0,0">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="本地代理" FontSize="12" FontWeight="SemiBold" Foreground="#CDE2F4"/>
-                                                <TextBlock Text="{Binding ProxyText}" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold" Foreground="#62E3CE" Margin="8,0,0,0"/>
-                                                <Border Width="1" Height="10" Background="#2A405E" Margin="9,0" VerticalAlignment="Center"/>
-                                                <TextBlock Text="系统代理" FontSize="11" Foreground="#8CA5C3"/>
+                                                <TextBlock Text="本地代理" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_CDE2F4}"/>
+                                                <TextBlock Text="{Binding ProxyText}" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_62E3CE}" Margin="8,0,0,0"/>
+                                                <Border Width="1" Height="10" Background="{DynamicResource T_2A405E}" Margin="9,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="系统代理" FontSize="11" Foreground="{DynamicResource T_8CA5C3}"/>
                                                 <TextBlock Text="{Binding SystemProxyRuleText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding SystemProxyRuleBrush}" Margin="5,0,0,0"/>
                                             </StackPanel>
-                                            <TextBlock Text="{Binding ProxyHint}" FontSize="10.5" Foreground="#748EAA" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,0"/>
+                                            <TextBlock Text="{Binding ProxyHint}" FontSize="10.5" Foreground="{DynamicResource T_748EAA}" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,0"/>
                                         </StackPanel>
                                     </Grid>
                                 </StackPanel>
@@ -597,14 +551,14 @@
 
                 <!-- Toast -->
                 <Border x:Name="Toast" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                        Background="#E91A2C43" BorderBrush="#44678B" BorderThickness="1" CornerRadius="14" Padding="16,11" Margin="0,0,0,19"
+                        Background="{DynamicResource T_E91A2C43}" BorderBrush="{DynamicResource T_44678B}" BorderThickness="1" CornerRadius="14" Padding="16,11" Margin="0,0,0,19"
                         IsHitTestVisible="False">
                     <Border.Effect>
                         <DropShadowEffect Color="#02060D" BlurRadius="20" ShadowDepth="4" Opacity="0.5"/>
                     </Border.Effect>
                     <StackPanel Orientation="Horizontal">
-                        <Ellipse x:Name="ToastDot" Width="7" Height="7" Fill="#45E0C0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="ToastText" Text="" FontSize="12.5" FontWeight="SemiBold" Foreground="#EEF6FF" Margin="9,0,0,0"/>
+                        <Ellipse x:Name="ToastDot" Width="7" Height="7" Fill="{DynamicResource T_45E0C0}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ToastText" Text="" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_EEF6FF}" Margin="9,0,0,0"/>
                     </StackPanel>
                 </Border>
             </Grid>

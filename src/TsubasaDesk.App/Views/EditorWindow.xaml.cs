@@ -69,14 +69,14 @@ public partial class EditorWindow : Window
     {
         if (!_feedbackIsError || FeedbackText is null) return;
         _feedbackIsError = false;
-        FeedbackText.Foreground = (Brush)FindResource("SecondaryTextBrush");
+        FeedbackText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "SecondaryTextBrush");
         FeedbackText.Text = "密码不会写入运行配置；停止连接后临时配置会自动移除。";
     }
 
     private void ShowError(string message)
     {
         _feedbackIsError = true;
-        FeedbackText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FF9CAC"));
+        FeedbackText.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "ErrorTextBrush");
         FeedbackText.Text = message;
     }
 

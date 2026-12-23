@@ -1,0 +1,308 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Tsubasa Desk · soft daylight palette -->
+    <SolidColorBrush x:Key="T_06231F" Color="#FF06231F"/>
+    <SolidColorBrush x:Key="T_07101D" Color="#FFF4F7FB"/>
+    <SolidColorBrush x:Key="T_082521" Color="#FF082521"/>
+    <SolidColorBrush x:Key="T_0A1222" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="T_0A1424" Color="#FFF8FAFD"/>
+    <SolidColorBrush x:Key="T_0B1425" Color="#FFF4F7FB"/>
+    <SolidColorBrush x:Key="T_0B192B" Color="#FF0B192B"/>
+    <SolidColorBrush x:Key="T_0C1729" Color="#FFF4F7FB"/>
+    <SolidColorBrush x:Key="T_0D1B30" Color="#FFEFF4FA"/>
+    <SolidColorBrush x:Key="T_0F1A2C" Color="#FFF8FAFD"/>
+    <SolidColorBrush x:Key="T_0F1A2E" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="T_101D31" Color="#FFEDF3FA"/>
+    <SolidColorBrush x:Key="T_101F35" Color="#FFF4F7FB"/>
+    <SolidColorBrush x:Key="T_122238" Color="#FFE8F8F1"/>
+    <SolidColorBrush x:Key="T_14233B" Color="#FFF2F6FB"/>
+    <SolidColorBrush x:Key="T_16263D" Color="#FFE4ECF6"/>
+    <SolidColorBrush x:Key="T_162E44" Color="#FFE6F7F1"/>
+    <SolidColorBrush x:Key="T_163341" Color="#FFDDF4ED"/>
+    <SolidColorBrush x:Key="T_163D45" Color="#FFDDF3EF"/>
+    <SolidColorBrush x:Key="T_164486" Color="#FFD7EAFB"/>
+    <SolidColorBrush x:Key="T_172740" Color="#FFE3ECF7"/>
+    <SolidColorBrush x:Key="T_173B48" Color="#FFDFF2F8"/>
+    <SolidColorBrush x:Key="T_183741" Color="#FFDDF3EE"/>
+    <SolidColorBrush x:Key="T_192A43" Color="#FF192A43"/>
+    <SolidColorBrush x:Key="T_1A354E" Color="#FFE2EDF9"/>
+    <SolidColorBrush x:Key="T_1B1A2E" Color="#FFF2F6FB"/>
+    <SolidColorBrush x:Key="T_1B314B" Color="#FFEDF2F9"/>
+    <SolidColorBrush x:Key="T_1B314C" Color="#FFEAF1F8"/>
+    <SolidColorBrush x:Key="T_1C2C45" Color="#FFEAF1F9"/>
+    <SolidColorBrush x:Key="T_1D2A41" Color="#FFE3ECF6"/>
+    <SolidColorBrush x:Key="T_1D2C44" Color="#FFEAF1F9"/>
+    <SolidColorBrush x:Key="T_1D2C4B" Color="#FFEEEBFF"/>
+    <SolidColorBrush x:Key="T_1D2D46" Color="#FFEAF1F9"/>
+    <SolidColorBrush x:Key="T_1D304B" Color="#FFEAF1F9"/>
+    <SolidColorBrush x:Key="T_1E45E0C0" Color="#1A0D9488"/>
+    <SolidColorBrush x:Key="T_1FF7B955" Color="#1FF59E0B"/>
+    <SolidColorBrush x:Key="T_203552" Color="#FFDDE8F3"/>
+    <SolidColorBrush x:Key="T_203752" Color="#FFD0E3EC"/>
+    <SolidColorBrush x:Key="T_203B50" Color="#FFDDECF7"/>
+    <SolidColorBrush x:Key="T_21334D" Color="#FFDDE8F3"/>
+    <SolidColorBrush x:Key="T_213753" Color="#FFDEEAF4"/>
+    <SolidColorBrush x:Key="T_233957" Color="#FFD1DDE9"/>
+    <SolidColorBrush x:Key="T_263750" Color="#FFC9D5E3"/>
+    <SolidColorBrush x:Key="T_263B59" Color="#FFC7D5E3"/>
+    <SolidColorBrush x:Key="T_263F5C" Color="#FF263F5C"/>
+    <SolidColorBrush x:Key="T_28415F" Color="#FF7CCABC"/>
+    <SolidColorBrush x:Key="T_291C30" Color="#FFFDE8ED"/>
+    <SolidColorBrush x:Key="T_29445F" Color="#FF29445F"/>
+    <SolidColorBrush x:Key="T_2A3B56" Color="#FFD5E0EC"/>
+    <SolidColorBrush x:Key="T_2A3D5A" Color="#FFD4DFEC"/>
+    <SolidColorBrush x:Key="T_2A405E" Color="#FFD5E1ED"/>
+    <SolidColorBrush x:Key="T_2A4262" Color="#FFD3DFEC"/>
+    <SolidColorBrush x:Key="T_2B4162" Color="#FFD1DDEC"/>
+    <SolidColorBrush x:Key="T_2C6B68" Color="#FF91D6CA"/>
+    <SolidColorBrush x:Key="T_2D7975" Color="#FF80CFC4"/>
+    <SolidColorBrush x:Key="T_304663" Color="#FF304663"/>
+    <SolidColorBrush x:Key="T_314560" Color="#FFB7C7D9"/>
+    <SolidColorBrush x:Key="T_314664" Color="#FFC5D2E2"/>
+    <SolidColorBrush x:Key="T_35837E" Color="#FF58BFAE"/>
+    <SolidColorBrush x:Key="T_415572" Color="#FF647C98"/>
+    <SolidColorBrush x:Key="T_44678B" Color="#FFC8D6E6"/>
+    <SolidColorBrush x:Key="T_4545E0C0" Color="#4014B8A6"/>
+    <SolidColorBrush x:Key="T_45E0C0" Color="#FF0D9488"/>
+    <SolidColorBrush x:Key="T_49607D" Color="#FF7286A0"/>
+    <SolidColorBrush x:Key="T_4D45E0C0" Color="#3314B8A6"/>
+    <SolidColorBrush x:Key="T_506985" Color="#FF6B829D"/>
+    <SolidColorBrush x:Key="T_516782" Color="#FF7086A1"/>
+    <SolidColorBrush x:Key="T_55DFC8" Color="#FF0D9488"/>
+    <SolidColorBrush x:Key="T_55FB7185" Color="#66E11D48"/>
+    <SolidColorBrush x:Key="T_58708D" Color="#FF7086A0"/>
+    <SolidColorBrush x:Key="T_5A334C" Color="#FFDEA5B9"/>
+    <SolidColorBrush x:Key="T_607894" Color="#FF748BA6"/>
+    <SolidColorBrush x:Key="T_61C9B9" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_62E3CE" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_647C9A" Color="#FF7087A2"/>
+    <SolidColorBrush x:Key="T_647D99" Color="#FF7087A2"/>
+    <SolidColorBrush x:Key="T_66E8D0" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_68809D" Color="#FF6B819C"/>
+    <SolidColorBrush x:Key="T_68CDBD" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_6E8AA8" Color="#FF6E8AA8"/>
+    <SolidColorBrush x:Key="T_6EDDD0" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_6F88A6" Color="#FF617B98"/>
+    <SolidColorBrush x:Key="T_6FE6D0" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_6FE6D8" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_7088A5" Color="#FF5E7692"/>
+    <SolidColorBrush x:Key="T_7189A5" Color="#FF607894"/>
+    <SolidColorBrush x:Key="T_7189A6" Color="#FF607894"/>
+    <SolidColorBrush x:Key="T_73E3D0" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_748BA8" Color="#FF5A7390"/>
+    <SolidColorBrush x:Key="T_748EAA" Color="#FF617A96"/>
+    <SolidColorBrush x:Key="T_77DFD0" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_7890AD" Color="#FF637C98"/>
+    <SolidColorBrush x:Key="T_7992AE" Color="#FF55708D"/>
+    <SolidColorBrush x:Key="T_79B6FF" Color="#FF2563EB"/>
+    <SolidColorBrush x:Key="T_7ADFD1" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_7AEED8" Color="#FF0B6E5F"/>
+    <SolidColorBrush x:Key="T_7AEFDB" Color="#FF0B6E5F"/>
+    <SolidColorBrush x:Key="T_7BDDD0" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_7CEAD7" Color="#FF0B6E5F"/>
+    <SolidColorBrush x:Key="T_7E94B0" Color="#FF58728F"/>
+    <SolidColorBrush x:Key="T_7E99B7" Color="#FF56708E"/>
+    <SolidColorBrush x:Key="T_7F93AF" Color="#FF59728E"/>
+    <SolidColorBrush x:Key="T_7F94B1" Color="#FF59728E"/>
+    <SolidColorBrush x:Key="T_7F96B2" Color="#FF5D7692"/>
+    <SolidColorBrush x:Key="T_7F9AB6" Color="#FF59728E"/>
+    <SolidColorBrush x:Key="T_8096B3" Color="#FF5D7591"/>
+    <SolidColorBrush x:Key="T_8097B3" Color="#FF5D7591"/>
+    <SolidColorBrush x:Key="T_82CDE8" Color="#FF1773A8"/>
+    <SolidColorBrush x:Key="T_83DCCF" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_8CA5C3" Color="#FF607B98"/>
+    <SolidColorBrush x:Key="T_8DA6C3" Color="#FF8DA6C3"/>
+    <SolidColorBrush x:Key="T_8DF4DD" Color="#FF0B6E5F"/>
+    <SolidColorBrush x:Key="T_8EA4C0" Color="#FF5C7693"/>
+    <SolidColorBrush x:Key="T_8FA6C1" Color="#FF5C7693"/>
+    <SolidColorBrush x:Key="T_8FC8FF" Color="#FF2563EB"/>
+    <SolidColorBrush x:Key="T_90A8C4" Color="#FF4F6B89"/>
+    <SolidColorBrush x:Key="T_92A9C5" Color="#FF526E8B"/>
+    <SolidColorBrush x:Key="T_93B0C8" Color="#FF5A7491"/>
+    <SolidColorBrush x:Key="T_94A8C4" Color="#FF5C7693"/>
+    <SolidColorBrush x:Key="T_9BB1CB" Color="#FF4B6684"/>
+    <SolidColorBrush x:Key="T_9DB5D1" Color="#FF4D6886"/>
+    <SolidColorBrush x:Key="T_9EDFD7" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="T_A6BBD6" Color="#FF496483"/>
+    <SolidColorBrush x:Key="T_A7B5FF" Color="#FF5B4BD6"/>
+    <SolidColorBrush x:Key="T_A7BDD6" Color="#FF486381"/>
+    <SolidColorBrush x:Key="T_A9BDD5" Color="#FFA9BDD5"/>
+    <SolidColorBrush x:Key="T_B1C3D8" Color="#FF405B79"/>
+    <SolidColorBrush x:Key="T_B4A2FF" Color="#FF6D4BD6"/>
+    <SolidColorBrush x:Key="T_B7CCE4" Color="#FF345473"/>
+    <SolidColorBrush x:Key="T_BFD5EB" Color="#FF294B6B"/>
+    <SolidColorBrush x:Key="T_C7D5E8" Color="#FFC3CFDE"/>
+    <SolidColorBrush x:Key="T_C9DAED" Color="#FF2A4664"/>
+    <SolidColorBrush x:Key="T_CDE2F4" Color="#FF274A68"/>
+    <SolidColorBrush x:Key="T_D7E5F5" Color="#FF24516A"/>
+    <SolidColorBrush x:Key="T_D7EAF4" Color="#FF115E59"/>
+    <SolidColorBrush x:Key="T_D8EDF9" Color="#FF294866"/>
+    <SolidColorBrush x:Key="T_D94A5F" Color="#FFDC2626"/>
+    <SolidColorBrush x:Key="T_D9E8F7" Color="#FF2A4965"/>
+    <SolidColorBrush x:Key="T_DCE9F8" Color="#FF294C68"/>
+    <SolidColorBrush x:Key="T_E4EEFA" Color="#FF2A4563"/>
+    <SolidColorBrush x:Key="T_E7F0FA" Color="#FF263F5A"/>
+    <SolidColorBrush x:Key="T_E898AE" Color="#FFBE123C"/>
+    <SolidColorBrush x:Key="T_E8F1FB" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="T_E8F2FC" Color="#FF223B58"/>
+    <SolidColorBrush x:Key="T_E91A2C43" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="T_E9F2FC" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="T_EAF2FB" Color="#FFEAF2FB"/>
+    <SolidColorBrush x:Key="T_EDF4FC" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="T_EEF6FF" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="T_F0F6FD" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="T_F1F7FE" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="T_F2F7FD" Color="#FF16263D"/>
+    <SolidColorBrush x:Key="T_F3F8FE" Color="#FF16263D"/>
+    <SolidColorBrush x:Key="T_F4F8FE" Color="#FF1B3552"/>
+    <SolidColorBrush x:Key="T_F6FBFF" Color="#FFF6FBFF"/>
+    <SolidColorBrush x:Key="T_F7FBFF" Color="#FFF7FBFF"/>
+    <SolidColorBrush x:Key="T_FB8294" Color="#FFD92D50"/>
+    <SolidColorBrush x:Key="T_FF9CAC" Color="#FFBE123C"/>
+    <SolidColorBrush x:Key="T_FFADB9" Color="#FFB42345"/>
+    <SolidColorBrush x:Key="T_FFBAC4" Color="#FFB42345"/>
+    <SolidColorBrush x:Key="T_FFD180" Color="#FFB45309"/>
+    <SolidColorBrush x:Key="T_FFD1D8" Color="#FF9F1239"/>
+    <SolidColorBrush x:Key="T_FFFFFF" Color="#FFFFFFFF"/>
+
+    <SolidColorBrush x:Key="BgBrush" Color="#FFF4F7FB"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="SurfaceRaisedBrush" Color="#FFF8FAFD"/>
+    <SolidColorBrush x:Key="TextBrush" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#FF405A78"/>
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#FF637C98"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#FF0D9488"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#1A0D9488"/>
+    <SolidColorBrush x:Key="BlueSoftBrush" Color="#1A2563EB"/>
+    <SolidColorBrush x:Key="VioletSoftBrush" Color="#1A6D4BD6"/>
+    <SolidColorBrush x:Key="RoseSoftBrush" Color="#1AE11D48"/>
+    <SolidColorBrush x:Key="WindowHoverBrush" Color="#FFE3ECF7"/>
+    <SolidColorBrush x:Key="WindowHoverTextBrush" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="SwitchThumbOnBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#FFB4C4D6"/>
+    <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#FF8FA6BE"/>
+    <SolidColorBrush x:Key="ScrollBarThumbPressedBrush" Color="#FF6F89A6"/>
+    <SolidColorBrush x:Key="FeedbackNeutralBackgroundBrush" Color="#FFF1F5FA"/>
+    <SolidColorBrush x:Key="FeedbackNeutralBorderBrush" Color="#FFD5E0EC"/>
+    <SolidColorBrush x:Key="FeedbackNeutralForegroundBrush" Color="#FF4A6582"/>
+    <SolidColorBrush x:Key="FeedbackSuccessBackgroundBrush" Color="#FFECFDF5"/>
+    <SolidColorBrush x:Key="FeedbackSuccessBorderBrush" Color="#FFA7E5D3"/>
+    <SolidColorBrush x:Key="FeedbackSuccessForegroundBrush" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="FeedbackErrorBackgroundBrush" Color="#FFFFF1F2"/>
+    <SolidColorBrush x:Key="FeedbackErrorBorderBrush" Color="#FFFECDD3"/>
+    <SolidColorBrush x:Key="FeedbackErrorForegroundBrush" Color="#FFBE123C"/>
+    <SolidColorBrush x:Key="FeedbackWarningBackgroundBrush" Color="#FFFFFBEB"/>
+    <SolidColorBrush x:Key="FeedbackWarningBorderBrush" Color="#FFFDE68A"/>
+    <SolidColorBrush x:Key="FeedbackWarningForegroundBrush" Color="#FFB45309"/>
+    <SolidColorBrush x:Key="ErrorTextBrush" Color="#FFBE123C"/>
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#FF0F766E"/>
+    <SolidColorBrush x:Key="ToastBackgroundBrush" Color="#FFFFFFFF"/>
+    <SolidColorBrush x:Key="ToastBorderBrush" Color="#FFC9D6E6"/>
+    <SolidColorBrush x:Key="ToastErrorBorderBrush" Color="#FFF4A6B4"/>
+    <SolidColorBrush x:Key="ToastTextBrush" Color="#FF17263D"/>
+    <SolidColorBrush x:Key="ToastErrorBrush" Color="#FFE11D48"/>
+    <SolidColorBrush x:Key="ToastSuccessBrush" Color="#FF0D9488"/>
+    <SolidColorBrush x:Key="StatusSecuredBrush" Color="#FF0D9488"/>
+    <SolidColorBrush x:Key="StatusWarningBrush" Color="#FFB45309"/>
+    <SolidColorBrush x:Key="StatusStartingBrush" Color="#FF2563EB"/>
+    <SolidColorBrush x:Key="StatusErrorBrush" Color="#FFBE123C"/>
+    <SolidColorBrush x:Key="StatusIdleBrush" Color="#FF7C8FA9"/>
+    <SolidColorBrush x:Key="RuleActiveBrush" Color="#FF0D9488"/>
+    <SolidColorBrush x:Key="RuleInactiveBrush" Color="#FF7187A2"/>
+
+    <LinearGradientBrush x:Key="PrimaryGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF5EEAD4" Offset="0"/>
+        <GradientStop Color="#FF2DD4BF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF79F2E2" Offset="0"/>
+        <GradientStop Color="#FF45E0C0" Offset="0.5"/>
+        <GradientStop Color="#FF3F80FF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="DangerSoftGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FFFFF1F2" Offset="0"/>
+        <GradientStop Color="#FFFFE4E9" Offset="1"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="HeroGlow">
+        <GradientStop Color="#3335D6C9" Offset="0"/>
+        <GradientStop Color="#182D79C7" Offset="0.52"/>
+        <GradientStop Color="#00070D19" Offset="1"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="HeroGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FF0D2035" Offset="0"/>
+        <GradientStop Color="#FF122C45" Offset="0.5"/>
+        <GradientStop Color="#FF18243C" Offset="1"/>
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="AtmosphereAccent">
+        <GradientStop Color="#332DD4BF" Offset="0"/>
+        <GradientStop Color="#1414B8A6" Offset="0.55"/>
+        <GradientStop Color="#00F4F7FB" Offset="1"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="AtmosphereViolet">
+        <GradientStop Color="#2493C5FD" Offset="0"/>
+        <GradientStop Color="#128A7CFF" Offset="0.52"/>
+        <GradientStop Color="#00F4F7FB" Offset="1"/>
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="PrivacyGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FFEAF9F3" Offset="0"/>
+        <GradientStop Color="#FFE4F2FB" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PreviewGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FFF0FDF9" Offset="0"/>
+        <GradientStop Color="#FFEFF6FF" Offset="1"/>
+    </LinearGradientBrush>
+    <!-- Scale-friendly, rounded scrollbars shared by every window and input. -->
+    <Style x:Key="ScrollBarPageButtonStyle" TargetType="RepeatButton">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton">
+            <Border Background="Transparent"/>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="ScrollBarThumbStyle" TargetType="Thumb">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+            <Border x:Name="ThumbVisual" CornerRadius="3" Background="{DynamicResource ScrollBarThumbBrush}"/>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ThumbVisual" Property="Background" Value="{DynamicResource ScrollBarThumbHoverBrush}"/></Trigger>
+                <Trigger Property="IsDragging" Value="True"><Setter TargetName="ThumbVisual" Property="Background" Value="{DynamicResource ScrollBarThumbPressedBrush}"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="{x:Type ScrollBar}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Width" Value="12"/>
+        <Setter Property="Height" Value="Auto"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent" Margin="2,5,2,5">
+                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Style="{StaticResource ScrollBarPageButtonStyle}"/></Track.DecreaseRepeatButton>
+                    <Track.Thumb><Thumb Style="{StaticResource ScrollBarThumbStyle}" MinHeight="26"/></Track.Thumb>
+                    <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Style="{StaticResource ScrollBarPageButtonStyle}"/></Track.IncreaseRepeatButton>
+                </Track>
+            </Grid>
+        </ControlTemplate></Setter.Value></Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto"/>
+                <Setter Property="Height" Value="12"/>
+                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="Transparent" Margin="5,2,5,2">
+                        <Track x:Name="PART_Track" IsDirectionReversed="False">
+                            <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Style="{StaticResource ScrollBarPageButtonStyle}"/></Track.DecreaseRepeatButton>
+                            <Track.Thumb><Thumb Style="{StaticResource ScrollBarThumbStyle}" MinWidth="26"/></Track.Thumb>
+                            <Track.IncreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Style="{StaticResource ScrollBarPageButtonStyle}"/></Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                </ControlTemplate></Setter.Value></Setter>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+</ResourceDictionary>

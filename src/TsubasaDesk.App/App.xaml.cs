@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using TsubasaDesk.Core.Settings;
 
 namespace TsubasaDesk.App;
 
@@ -12,9 +13,32 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             LogError("AppDomain", args.ExceptionObject as Exception);
+        var settingsStore = new SettingsStore();
+        var settings = settingsStore.Load();
+        var startup = TsubasaDesk.App.MainWindow.CreateStartupRegistration();
+        try
+        {
+            // Keep the Run entry pointed at the executable the user actually launched.
+            // The preference itself is only changed through the Settings window.
+            if (settings.LaunchAtStartup) startup.SetEnabled(true);
+            var registered = startup.IsEnabled();
+            if (registered != settings.LaunchAtStartup)
+            {
+                settings.LaunchAtStartup = registered;
+                try { settingsStore.Save(settings); } catch (Exception ex) { LogError("Settings", ex); }
+            }
+        }
+        catch (Exception ex) { LogError("StartupRegistration", ex); }
+        try { ThemeManager.Apply(settings.Theme); }
+        catch (Exception ex)
+        {
+            LogError("Theme", ex);
+            settings.Theme = AppTheme.Dark;
+            ThemeManager.Apply(AppTheme.Dark);
+        }
         var args = e.Args;
         var link = args.FirstOrDefault(a => a.StartsWith("tsubasa://", StringComparison.OrdinalIgnoreCase));
-        var window = new MainWindow(link);
+        var window = new MainWindow(link, settingsStore, settings);
         MainWindow = window;
         window.Show();
     }
@@ -36,7 +60,7 @@ public partial class App : Application
         return Path.Combine(directory, "logs", "error.log");
     }
 
-    private static string? LogError(string source, Exception? exception)
+    internal static string? LogError(string source, Exception? exception)
     {
         var text = $"[{DateTimeOffset.Now:O}] {source}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}";
         var paths = new[]

@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using TsubasaDesk.App.ViewModels;
 using TsubasaDesk.App.Views;
+using TsubasaDesk.Core.Settings;
 
 namespace TsubasaDesk.App;
 
@@ -12,17 +14,31 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
     private readonly DispatcherTimer _toastTimer;
+    private readonly SettingsStore _settingsStore;
+    private readonly StartupRegistration _startup;
+    private readonly AppSettings _settings;
     private bool _closeAfterShutdown;
+    private bool _isSessionEnding;
+    private bool _lastToastError;
     private LogsWindow? _logsWindow;
+    private SettingsWindow? _settingsWindow;
 
-    public MainWindow(string? initialLink = null)
+    public MainWindow(string? initialLink = null) : this(initialLink, new SettingsStore(), null) { }
+
+    internal MainWindow(string? initialLink, SettingsStore settingsStore, AppSettings? loadedSettings)
     {
         InitializeComponent();
+        _settingsStore = settingsStore;
+        _settings = loadedSettings ?? _settingsStore.Load();
+        if (ThemeManager.Current != _settings.Theme) ThemeManager.Apply(_settings.Theme);
+        _startup = CreateStartupRegistration();
+        if (Application.Current is not null) Application.Current.SessionEnding += OnSessionEnding;
+        ThemeManager.ThemeChanged += OnThemeChanged;
         try { _vm = new MainViewModel(); }
         catch (Exception ex)
         {
             MessageBox.Show("无法打开本机节点库。\r\n\r\n" + ex.Message, "Tsubasa Desk", MessageBoxButton.OK, MessageBoxImage.Error);
-            Application.Current.Shutdown(1);
+            Application.Current?.Shutdown(1);
             throw;
         }
         DataContext = _vm;
@@ -31,6 +47,15 @@ public partial class MainWindow : Window
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast.Visibility = Visibility.Collapsed; };
         Loaded += OnLoaded;
         if (!string.IsNullOrWhiteSpace(initialLink)) _ = HandleStartupLinkAsync(initialLink);
+    }
+
+    internal static StartupRegistration CreateStartupRegistration()
+    {
+        var process = Environment.ProcessPath;
+        var executable = process is not null && Path.GetFileName(process).Equals("TsubasaDesk.exe", StringComparison.OrdinalIgnoreCase)
+            ? process
+            : Path.Combine(AppContext.BaseDirectory, "TsubasaDesk.exe");
+        return new StartupRegistration(executable);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -112,15 +137,41 @@ public partial class MainWindow : Window
 
     private async void ToggleConnection_Click(object sender, RoutedEventArgs e) => await _vm.ToggleConnectionAsync();
 
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        if (_settingsWindow is not null)
+        {
+            if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
+            _settingsWindow.Activate();
+            return;
+        }
+        _settingsWindow = new SettingsWindow(_settingsStore, _startup, _settings) { Owner = this };
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.ShowDialog();
+    }
+
     private void ShowToast(string message, bool isError)
     {
+        _lastToastError = isError;
         ToastText.Text = message;
-        ToastDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isError ? "#FB7185" : "#45E0C0"));
-        Toast.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(isError ? "#7D4054" : "#44678B"));
+        ApplyToastBrushes();
         Toast.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();
     }
+
+    private void ApplyToastBrushes()
+    {
+        ToastDot.Fill = ThemeManager.Brush(_lastToastError ? "ToastErrorBrush" : "ToastSuccessBrush", _lastToastError ? "#FB7185" : "#45E0C0");
+        Toast.BorderBrush = ThemeManager.Brush(_lastToastError ? "ToastErrorBorderBrush" : "ToastBorderBrush", _lastToastError ? "#7D4054" : "#44678B");
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        if (Toast.Visibility == Visibility.Visible) ApplyToastBrushes();
+    }
+
+    private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e) => _isSessionEnding = true;
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -141,12 +192,14 @@ public partial class MainWindow : Window
         {
             RootBorder.Margin = new Thickness(0);
             RootBorder.CornerRadius = new CornerRadius(0);
+            RootBorder.BorderThickness = new Thickness(0);
             MaximizeGlyph.Text = "\uE923";
         }
         else
         {
-            RootBorder.Margin = new Thickness(14);
-            RootBorder.CornerRadius = new CornerRadius(22);
+            RootBorder.Margin = new Thickness(0);
+            RootBorder.CornerRadius = new CornerRadius(0);
+            RootBorder.BorderThickness = new Thickness(0);
             MaximizeGlyph.Text = "\uE922";
         }
     }
@@ -154,6 +207,12 @@ public partial class MainWindow : Window
     protected override async void OnClosing(CancelEventArgs e)
     {
         if (_closeAfterShutdown) { base.OnClosing(e); return; }
+        if (_settings.CloseAction == CloseWindowAction.Minimize && !_isSessionEnding)
+        {
+            e.Cancel = true;
+            WindowState = WindowState.Minimized;
+            return;
+        }
         if (!_vm.IsEngineActive) { base.OnClosing(e); return; }
         e.Cancel = true;
         _closeAfterShutdown = true;
@@ -164,6 +223,9 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _toastTimer.Stop();
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        if (Application.Current is not null) Application.Current.SessionEnding -= OnSessionEnding;
         _vm.DisposeAsync().AsTask().GetAwaiter().GetResult();
         base.OnClosed(e);
     }

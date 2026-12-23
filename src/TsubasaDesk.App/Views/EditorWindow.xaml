@@ -2,11 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:TsubasaDesk.App"
-        Title="节点配置" Width="790" Height="760" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Title="节点配置" Width="790" Height="760" WindowStyle="None" AllowsTransparency="False" Background="{DynamicResource BgBrush}"
         ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True" SnapsToDevicePixels="True"
-        FontFamily="{StaticResource UiFont}" Foreground="{StaticResource TextBrush}" PreviewKeyDown="Window_PreviewKeyDown">
-    <Border Margin="20" CornerRadius="24" Background="#0F1A2E" BorderBrush="#2A4262" BorderThickness="1">
-        <Border.Effect><DropShadowEffect Color="#01040A" BlurRadius="34" ShadowDepth="8" Opacity="0.62"/></Border.Effect>
+        FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}" PreviewKeyDown="Window_PreviewKeyDown">
+    <Border Margin="0" CornerRadius="0" Background="{DynamicResource T_0F1A2E}" BorderBrush="{DynamicResource T_2A4262}" BorderThickness="0">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -22,8 +21,8 @@
                         </Image.Effect>
                     </Image>
                     <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="HeadingText" Text="编辑节点" FontFamily="{StaticResource DisplayFont}" FontSize="23" FontWeight="Bold" Foreground="#F3F8FE"/>
-                        <TextBlock x:Name="SubheadingText" Text="调整连接参数。凭据只保存在这台电脑上。" FontSize="12" Foreground="#8EA4C0" Margin="0,5,0,0"/>
+                        <TextBlock x:Name="HeadingText" Text="编辑节点" FontFamily="{StaticResource DisplayFont}" FontSize="23" FontWeight="Bold" Foreground="{DynamicResource T_F3F8FE}"/>
+                        <TextBlock x:Name="SubheadingText" Text="调整连接参数。凭据只保存在这台电脑上。" FontSize="12" Foreground="{DynamicResource T_8EA4C0}" Margin="0,5,0,0"/>
                     </StackPanel>
                 </StackPanel>
                 <Button HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WindowButton}" Click="Cancel_Click" ToolTip="关闭" AutomationProperties.Name="关闭节点配置">
@@ -31,49 +30,49 @@
                 </Button>
             </Grid>
 
-            <ScrollViewer Grid.Row="1" Margin="29,8,22,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                <StackPanel Margin="0,0,7,8">
-                    <TextBlock Text="节点名称" FontSize="12.5" FontWeight="SemiBold" Foreground="#C9DAED" Margin="1,0,0,8"/>
+            <ScrollViewer Grid.Row="1" Margin="29,8,20,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PanningMode="VerticalOnly">
+                <StackPanel Margin="0,0,8,8">
+                    <TextBlock Text="节点名称" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_C9DAED}" Margin="1,0,0,8"/>
                     <TextBox x:Name="NameInput" Style="{StaticResource InputBox}" Height="46" MaxLength="80" TextChanged="Input_Changed" AutomationProperties.Name="节点名称"/>
-                    <TextBlock Text="显示在本机节点列表中的名字，例如 AWS KR。" FontSize="11" Foreground="#7189A5" Margin="2,6,0,0"/>
+                    <TextBlock Text="显示在本机节点列表中的名字，例如 AWS KR。" FontSize="11" Foreground="{DynamicResource T_7189A5}" Margin="2,6,0,0"/>
 
-                    <TextBlock Text="服务器地址" FontSize="12.5" FontWeight="SemiBold" Foreground="#C9DAED" Margin="1,18,0,8"/>
+                    <TextBlock Text="服务器地址" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_C9DAED}" Margin="1,18,0,8"/>
                     <TextBox x:Name="ServersInput" Style="{StaticResource MultilineInput}" Height="70" Padding="14,11" FontFamily="{StaticResource MonoFont}" FontSize="13" AcceptsReturn="True" TextChanged="Input_Changed" AutomationProperties.Name="服务器地址，每行一个 host:port"
                              PreviewKeyDown="Servers_PreviewKeyDown" ToolTip="每行一个 host:port；支持多个出口，按 Ctrl+Enter 保存"/>
                     <Grid Margin="2,6,0,0">
-                        <TextBlock Text="格式 host:port，每行一个；有多个出口时第一行为当前出口。" FontSize="11" Foreground="#7189A5"/>
-                        <TextBlock Text="UDP / Yamabiko" FontSize="10.5" Foreground="#6EDDD0" HorizontalAlignment="Right" Background="#183741" Padding="8,2" />
+                        <TextBlock Text="格式 host:port，每行一个；有多个出口时第一行为当前出口。" FontSize="11" Foreground="{DynamicResource T_7189A5}"/>
+                        <TextBlock Text="UDP / Yamabiko" FontSize="10.5" Foreground="{DynamicResource T_6EDDD0}" HorizontalAlignment="Right" Background="{DynamicResource T_183741}" Padding="8,2" />
                     </Grid>
 
-                    <TextBlock Text="访问密码" FontSize="12.5" FontWeight="SemiBold" Foreground="#C9DAED" Margin="1,18,0,8"/>
+                    <TextBlock Text="访问密码" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_C9DAED}" Margin="1,18,0,8"/>
                     <PasswordBox x:Name="PasswordInput" Style="{StaticResource PasswordInput}" Height="46" Padding="14,12" PasswordChar="●" PasswordChanged="PasswordInput_Changed" AutomationProperties.Name="访问密码"/>
-                    <TextBlock x:Name="PasswordHint" Text="来自服务器的访问凭据；保存后写入 Windows 凭据保护存储。" FontSize="11" Foreground="#7189A5" Margin="2,6,0,0"/>
+                    <TextBlock x:Name="PasswordHint" Text="来自服务器的访问凭据；保存后写入 Windows 凭据保护存储。" FontSize="11" Foreground="{DynamicResource T_7189A5}" Margin="2,6,0,0"/>
 
                     <!-- Link tuning -->
-                    <Border CornerRadius="16" Background="#0C1729" BorderBrush="#203552" BorderThickness="1" Padding="17,15" Margin="0,20,0,0">
+                    <Border CornerRadius="16" Background="{DynamicResource T_0C1729}" BorderBrush="{DynamicResource T_203552}" BorderThickness="1" Padding="17,15" Margin="0,20,0,0">
                         <StackPanel>
                             <Grid>
                                 <StackPanel>
-                                    <TextBlock Text="可靠性与混淆" FontSize="13.5" FontWeight="SemiBold" Foreground="#E8F2FC"/>
-                                    <TextBlock Text="按服务器实际配置调整。不匹配时可能无法建立连接。" FontSize="11" Foreground="#7189A5" Margin="0,4,0,0"/>
+                                    <TextBlock Text="可靠性与混淆" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource T_E8F2FC}"/>
+                                    <TextBlock Text="按服务器实际配置调整。不匹配时可能无法建立连接。" FontSize="11" Foreground="{DynamicResource T_7189A5}" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Grid>
                             <Grid Margin="0,16,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Background="#101F35" CornerRadius="12" Padding="12,10" Margin="0,0,6,0">
+                                <Border Grid.Column="0" Background="{DynamicResource T_101F35}" CornerRadius="12" Padding="12,10" Margin="0,0,6,0">
                                     <Grid>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="前向纠错 FEC" FontSize="12.5" FontWeight="SemiBold" Foreground="#D9E8F7"/>
-                                            <TextBlock Text="丢包时用冗余包恢复数据" FontSize="10.5" Foreground="#7189A5" Margin="0,3,0,0"/>
+                                            <TextBlock Text="前向纠错 FEC" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_D9E8F7}"/>
+                                            <TextBlock Text="丢包时用冗余包恢复数据" FontSize="10.5" Foreground="{DynamicResource T_7189A5}" Margin="0,3,0,0"/>
                                         </StackPanel>
                                         <CheckBox x:Name="FecToggle" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Checked="FecToggle_Changed" Unchecked="FecToggle_Changed" AutomationProperties.Name="前向纠错 FEC"/>
                                     </Grid>
                                 </Border>
-                                <Border Grid.Column="1" Background="#101F35" CornerRadius="12" Padding="12,10" Margin="6,0,0,0">
+                                <Border Grid.Column="1" Background="{DynamicResource T_101F35}" CornerRadius="12" Padding="12,10" Margin="6,0,0,0">
                                     <Grid>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="TLS 混淆" FontSize="12.5" FontWeight="SemiBold" Foreground="#D9E8F7"/>
-                                            <TextBlock Text="为 UDP 流量添加 TLS 样式前缀" FontSize="10.5" Foreground="#7189A5" Margin="0,3,0,0"/>
+                                            <TextBlock Text="TLS 混淆" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_D9E8F7}"/>
+                                            <TextBlock Text="为 UDP 流量添加 TLS 样式前缀" FontSize="10.5" Foreground="{DynamicResource T_7189A5}" Margin="0,3,0,0"/>
                                         </StackPanel>
                                         <CheckBox x:Name="ObfsToggle" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="TLS 混淆"/>
                                     </Grid>
@@ -85,28 +84,28 @@
                                         <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                        <TextBlock Text="分组大小 Gen" FontSize="11.5" Foreground="#9BB1CB" Margin="1,0,0,6"/>
+                                        <TextBlock Text="分组大小 Gen" FontSize="11.5" Foreground="{DynamicResource T_9BB1CB}" Margin="1,0,0,6"/>
                                         <TextBox x:Name="FecGenInput" Style="{StaticResource InputBox}" Height="41" Padding="11,9" FontFamily="{StaticResource MonoFont}" FontSize="13" TextChanged="Input_Changed" AutomationProperties.Name="FEC 分组大小 Gen"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Margin="6,0,6,0">
-                                        <TextBlock Text="最小冗余 Min" FontSize="11.5" Foreground="#9BB1CB" Margin="1,0,0,6"/>
+                                        <TextBlock Text="最小冗余 Min" FontSize="11.5" Foreground="{DynamicResource T_9BB1CB}" Margin="1,0,0,6"/>
                                         <TextBox x:Name="FecMinInput" Style="{StaticResource InputBox}" Height="41" Padding="11,9" FontFamily="{StaticResource MonoFont}" FontSize="13" TextChanged="Input_Changed" AutomationProperties.Name="FEC 最小冗余 Min"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Margin="6,0,6,0">
-                                        <TextBlock Text="目标残损率" FontSize="11.5" Foreground="#9BB1CB" Margin="1,0,0,6"/>
+                                        <TextBlock Text="目标残损率" FontSize="11.5" Foreground="{DynamicResource T_9BB1CB}" Margin="1,0,0,6"/>
                                         <TextBox x:Name="FecTargetInput" Style="{StaticResource InputBox}" Height="41" Padding="11,9" FontFamily="{StaticResource MonoFont}" FontSize="13" TextChanged="Input_Changed" AutomationProperties.Name="FEC 目标残损率"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="3" Margin="6,0,0,0">
-                                        <TextBlock Text="并发路径 Paths" FontSize="11.5" Foreground="#9BB1CB" Margin="1,0,0,6"/>
+                                        <TextBlock Text="并发路径 Paths" FontSize="11.5" Foreground="{DynamicResource T_9BB1CB}" Margin="1,0,0,6"/>
                                         <TextBox x:Name="PathsInput" Style="{StaticResource InputBox}" Height="41" Padding="11,9" FontFamily="{StaticResource MonoFont}" FontSize="13" TextChanged="Input_Changed" AutomationProperties.Name="并发路径数 Paths"/>
                                     </StackPanel>
                                 </Grid>
                                 <Grid Margin="0,11,0,0">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <CheckBox x:Name="HarqToggle" Style="{StaticResource Switch}" ToolTip="启用丢包重传" AutomationProperties.Name="HARQ 丢包重传"/>
-                                        <TextBlock Text="HARQ 丢包重传" FontSize="11.5" Foreground="#9BB1CB" Margin="9,0,0,0"/>
+                                        <TextBlock Text="HARQ 丢包重传" FontSize="11.5" Foreground="{DynamicResource T_9BB1CB}" Margin="9,0,0,0"/>
                                     </StackPanel>
-                                    <TextBlock Text="通常保持默认即可；高丢包线路可适当增加冗余。" FontSize="10.5" Foreground="#647D99" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <TextBlock Text="通常保持默认即可；高丢包线路可适当增加冗余。" FontSize="10.5" Foreground="{DynamicResource T_647D99}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                 </Grid>
                             </StackPanel>
                         </StackPanel>
@@ -116,11 +115,11 @@
                     <Grid Margin="0,17,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0" Margin="0,0,7,0">
-                            <TextBlock Text="心跳间隔（秒）" FontSize="11.5" Foreground="#9BB1CB" Margin="1,0,0,6"/>
+                            <TextBlock Text="心跳间隔（秒）" FontSize="11.5" Foreground="{DynamicResource T_9BB1CB}" Margin="1,0,0,6"/>
                             <TextBox x:Name="KeepaliveInput" Style="{StaticResource InputBox}" Height="41" Padding="12,9" FontFamily="{StaticResource MonoFont}" FontSize="13" TextChanged="Input_Changed" AutomationProperties.Name="心跳间隔（秒）"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Margin="7,0,0,0">
-                            <TextBlock Text="自动换路间隔（秒，0 为关闭）" FontSize="11.5" Foreground="#9BB1CB" Margin="1,0,0,6"/>
+                            <TextBlock Text="自动换路间隔（秒，0 为关闭）" FontSize="11.5" Foreground="{DynamicResource T_9BB1CB}" Margin="1,0,0,6"/>
                             <TextBox x:Name="HopInput" Style="{StaticResource InputBox}" Height="41" Padding="12,9" FontFamily="{StaticResource MonoFont}" FontSize="13" TextChanged="Input_Changed" AutomationProperties.Name="自动换路间隔（秒，0 为关闭）"/>
                         </StackPanel>
                     </Grid>
@@ -130,13 +129,13 @@
             <!-- Footer -->
             <Grid Grid.Row="2" Margin="29,13,29,25">
                 <StackPanel VerticalAlignment="Center" Margin="0,0,0,0" MaxWidth="425" HorizontalAlignment="Left">
-                    <TextBlock x:Name="FeedbackText" Text="密码不会写入运行配置；停止连接后临时配置会自动移除。" FontSize="11.5" Foreground="#7992AE" TextWrapping="Wrap" LineHeight="18"/>
+                    <TextBlock x:Name="FeedbackText" Text="密码不会写入运行配置；停止连接后临时配置会自动移除。" FontSize="11.5" Foreground="{DynamicResource T_7992AE}" TextWrapping="Wrap" LineHeight="18"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Style="{StaticResource SecondaryButton}" Content="取消" Click="Cancel_Click" MinWidth="86" Margin="0,0,10,0"/>
                     <Button Style="{StaticResource PrimaryButton}" Click="Save_Click" MinWidth="116" AutomationProperties.Name="保存节点配置">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74E;" FontSize="12" Foreground="#06231F" Margin="0,0,8,0"/>
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74E;" FontSize="12" Foreground="{DynamicResource T_06231F}" Margin="0,0,8,0"/>
                             <TextBlock x:Name="SaveButtonText" Text="保存更改" FontWeight="Bold"/>
                         </StackPanel>
                     </Button>

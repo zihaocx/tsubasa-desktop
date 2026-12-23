@@ -91,7 +91,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     {
         DataDirectory = ProfileStore.DefaultDirectory();
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
-        Log.Info($"Tsubasa Desk 0.3.1 启动；数据目录：{DataDirectory}");
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        Log.Info($"Tsubasa Desk 0.4.0 启动；数据目录：{DataDirectory}");
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
         {
@@ -399,7 +400,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
     }
 
-    public Brush StatusBrush => new SolidColorBrush((Color)ColorConverter.ConvertFromString(_snapshot.Phase switch
+    public Brush StatusBrush => ThemeManager.Brush(_snapshot.Phase switch
+    {
+        EnginePhase.Running when _snapshot.Secured => "StatusSecuredBrush",
+        EnginePhase.Running => "StatusWarningBrush",
+        EnginePhase.Starting => "StatusStartingBrush",
+        EnginePhase.Faulted => "StatusErrorBrush",
+        EnginePhase.Stopping => "StatusWarningBrush",
+        _ => "StatusIdleBrush"
+    }, _snapshot.Phase switch
     {
         EnginePhase.Running when _snapshot.Secured => "#45E0C0",
         EnginePhase.Running => "#F7B955",
@@ -407,7 +416,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         EnginePhase.Faulted => "#FB7185",
         EnginePhase.Stopping => "#F7B955",
         _ => "#7C8FA9"
-    }));
+    });
 
     public Brush HeroAccentBrush => new SolidColorBrush((Color)ColorConverter.ConvertFromString(_snapshot.Phase switch
     {
@@ -450,7 +459,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         : "连接后可用";
     public bool SystemProxyManaged => _systemProxy.IsManaged;
     public string SystemProxyRuleText => _systemProxy.IsManaged ? "已接管" : SelectedProfile?.AutoSystemProxy == false ? "已关闭" : "未接管";
-    public Brush SystemProxyRuleBrush => new SolidColorBrush((Color)ColorConverter.ConvertFromString(_systemProxy.IsManaged ? "#45E0C0" : "#8CA5C3"));
+    public Brush SystemProxyRuleBrush => ThemeManager.Brush(_systemProxy.IsManaged ? "RuleActiveBrush" : "RuleInactiveBrush", _systemProxy.IsManaged ? "#45E0C0" : "#8CA5C3");
     public string ProxyHint
     {
         get
@@ -497,6 +506,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
         _timer.Stop();
         Log.Info("Tsubasa Desk 正在退出…");
         await _engine.DisposeAsync();
@@ -510,4 +520,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(StatusBrush));
+        OnPropertyChanged(nameof(SystemProxyRuleBrush));
+    }
 }
