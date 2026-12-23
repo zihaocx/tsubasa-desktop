@@ -142,7 +142,7 @@
                                            Foreground="{DynamicResource T_7E94B0}" TextWrapping="Wrap" LineHeight="18" Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="Tsubasa Desk 0.4.0  ·  智能分流代理" FontSize="10" Foreground="{DynamicResource T_49607D}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                    <TextBlock Text="Tsubasa Desk 0.4.1  ·  智能分流代理" FontSize="10" Foreground="{DynamicResource T_49607D}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>

@@ -90,7 +90,7 @@ public partial class SettingsWindow : Window
         var action = string.Equals(tag, nameof(CloseWindowAction.Exit), StringComparison.Ordinal) ? CloseWindowAction.Exit : CloseWindowAction.Minimize;
         if (_settings.CloseAction == action) return;
         _settings.CloseAction = action;
-        if (TrySaveSettings()) ShowFeedback(action == CloseWindowAction.Minimize ? "关闭主窗口时将最小化并保持连接。" : "关闭主窗口时将安全断开并退出。");
+            if (TrySaveSettings()) ShowFeedback(action == CloseWindowAction.Minimize ? "关闭主窗口时将隐藏到系统托盘并保持连接；右键托盘图标可选择退出。" : "关闭主窗口时将安全断开并退出。");
     }
 
     private bool TrySaveSettings()

@@ -3,18 +3,28 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Native Windows notification-area icon and context menu. Keep WinForms implicit
+         usings out of the WPF code-behind; the tray file uses explicit aliases. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <AssemblyName>TsubasaDesk</AssemblyName>
     <RootNamespace>TsubasaDesk.App</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Product>Tsubasa Desk</Product>
     <AssemblyTitle>Tsubasa Desk</AssemblyTitle>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+    <!-- The manifest carries WPF's PerMonitorV2 declaration; the WinForms analyzer's
+         suggestion applies to WinForms application startup, which this app does not use. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Product artwork is embedded in the WPF assembly for the UI and window icon. -->
     <Resource Include="Assets\logo.png" />

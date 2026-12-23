@@ -157,10 +157,10 @@
                                     <ColumnDefinition Width="10"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <RadioButton x:Name="MinimizeOption" Grid.Column="0" Style="{StaticResource OptionRadio}" GroupName="CloseChoice" Tag="Minimize" Checked="CloseOption_Checked" AutomationProperties.Name="关闭时最小化窗口">
+                                <RadioButton x:Name="MinimizeOption" Grid.Column="0" Style="{StaticResource OptionRadio}" GroupName="CloseChoice" Tag="Minimize" Checked="CloseOption_Checked" AutomationProperties.Name="关闭时最小化到系统托盘">
                                     <StackPanel>
-                                        <TextBlock Text="最小化窗口" FontSize="13.5" FontWeight="SemiBold"/>
-                                        <TextBlock Text="保持连接，收起到任务栏。" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0"/>
+                                            <TextBlock Text="最小化到系统托盘" FontSize="13.5" FontWeight="SemiBold"/>
+                                            <TextBlock Text="保持连接，隐藏到 Windows 通知区域；右键托盘图标可彻底退出。" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,8,0"/>
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton x:Name="ExitOption" Grid.Column="2" Style="{StaticResource OptionRadio}" GroupName="CloseChoice" Tag="Exit" Checked="CloseOption_Checked" AutomationProperties.Name="关闭时直接退出">

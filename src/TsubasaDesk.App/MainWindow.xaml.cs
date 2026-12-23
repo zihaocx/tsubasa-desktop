@@ -7,6 +7,8 @@ using System.Windows.Threading;
 using TsubasaDesk.App.ViewModels;
 using TsubasaDesk.App.Views;
 using TsubasaDesk.Core.Settings;
+using Drawing = System.Drawing;
+using Forms = System.Windows.Forms;
 
 namespace TsubasaDesk.App;
 
@@ -22,6 +24,10 @@ public partial class MainWindow : Window
     private bool _lastToastError;
     private LogsWindow? _logsWindow;
     private SettingsWindow? _settingsWindow;
+    private readonly Forms.ContextMenuStrip _trayMenu;
+    private readonly Forms.NotifyIcon _trayIcon;
+    private readonly Drawing.Icon _trayIconImage;
+    private bool _exitingFromTray;
 
     public MainWindow(string? initialLink = null) : this(initialLink, new SettingsStore(), null) { }
 
@@ -43,6 +49,30 @@ public partial class MainWindow : Window
         }
         DataContext = _vm;
         _vm.Notice += ShowToast;
+        _trayMenu = new Forms.ContextMenuStrip
+        {
+            ShowImageMargin = false,
+            ShowCheckMargin = false
+        };
+        var showItem = new Forms.ToolStripMenuItem("显示主窗口")
+        {
+            Font = new Drawing.Font(_trayMenu.Font, Drawing.FontStyle.Bold)
+        };
+        showItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+        var exitItem = new Forms.ToolStripMenuItem("退出 Tsubasa Desk");
+        exitItem.Click += (_, _) => Dispatcher.BeginInvoke(new Action(ExitFromTray));
+        _trayMenu.Items.Add(showItem);
+        _trayMenu.Items.Add(new Forms.ToolStripSeparator());
+        _trayMenu.Items.Add(exitItem);
+        _trayIconImage = CreateTrayIcon();
+        _trayIcon = new Forms.NotifyIcon
+        {
+            Icon = _trayIconImage,
+            Text = "Tsubasa Desk · 右键可退出",
+            ContextMenuStrip = _trayMenu,
+            Visible = false
+        };
+        _trayIcon.MouseClick += OnTrayMouseClick;
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.6) };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast.Visibility = Visibility.Collapsed; };
         Loaded += OnLoaded;
@@ -66,7 +96,58 @@ public partial class MainWindow : Window
         if (Width > area.Width - 8) Width = Math.Max(MinWidth, area.Width - 8);
         Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
         Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
+        // The notification-area icon is available while visible, hidden, or minimized.
+        _trayIcon.Visible = true;
+        _vm.Log.Info($"系统托盘图标已启用：{_trayIcon.Visible}；图标 {_trayIconImage.Width}×{_trayIconImage.Height}，句柄 {_trayIconImage.Handle}。");
         await Task.CompletedTask;
+    }
+
+    private static Drawing.Icon CreateTrayIcon()
+    {
+        try
+        {
+            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/logo.ico"));
+            if (resource?.Stream is not null)
+            {
+                using var stream = resource.Stream;
+                return new Drawing.Icon(stream, 32, 32);
+            }
+        }
+        catch (Exception) { /* Fall back to the standard Windows icon if resources are unavailable. */ }
+        return (Drawing.Icon)Drawing.SystemIcons.Application.Clone();
+    }
+
+    private void OnTrayMouseClick(object? sender, Forms.MouseEventArgs e)
+    {
+        if (e.Button == Forms.MouseButtons.Left) Dispatcher.BeginInvoke(new Action(RestoreFromTray));
+    }
+
+    private void HideToTray()
+    {
+        if (_closeAfterShutdown || _isSessionEnding) return;
+        _trayIcon.Visible = true;
+        Hide();
+        ShowInTaskbar = false;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        _vm.Log.Info($"主窗口已隐藏到系统托盘；核心保持运行：{_vm.IsEngineActive}。");
+    }
+
+    private void RestoreFromTray()
+    {
+        if (_closeAfterShutdown || _isSessionEnding) return;
+        ShowInTaskbar = true;
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        Focus();
+    }
+
+    private void ExitFromTray()
+    {
+        if (_closeAfterShutdown || _isSessionEnding) return;
+        _exitingFromTray = true;
+        _trayIcon.Visible = false;
+        Close();
     }
 
     private async Task HandleStartupLinkAsync(string link)
@@ -181,13 +262,18 @@ public partial class MainWindow : Window
     }
 
     private void ToggleMaximize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Minimize_Click(object sender, RoutedEventArgs e) => HideToTray();
     private void Maximize_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void Window_StateChanged(object? sender, EventArgs e)
     {
         if (!IsLoaded && RootBorder is null) return;
+        if (WindowState == WindowState.Minimized && _trayIcon is not null && !_closeAfterShutdown && !_isSessionEnding)
+        {
+            HideToTray();
+            return;
+        }
         if (WindowState == WindowState.Maximized)
         {
             RootBorder.Margin = new Thickness(0);
@@ -207,10 +293,10 @@ public partial class MainWindow : Window
     protected override async void OnClosing(CancelEventArgs e)
     {
         if (_closeAfterShutdown) { base.OnClosing(e); return; }
-        if (_settings.CloseAction == CloseWindowAction.Minimize && !_isSessionEnding)
+        if (_settings.CloseAction == CloseWindowAction.Minimize && !_isSessionEnding && !_exitingFromTray)
         {
             e.Cancel = true;
-            WindowState = WindowState.Minimized;
+            HideToTray();
             return;
         }
         if (!_vm.IsEngineActive) { base.OnClosing(e); return; }
@@ -227,6 +313,11 @@ public partial class MainWindow : Window
         ThemeManager.ThemeChanged -= OnThemeChanged;
         if (Application.Current is not null) Application.Current.SessionEnding -= OnSessionEnding;
         _vm.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _trayIcon.MouseClick -= OnTrayMouseClick;
+        _trayIcon.Visible = false;
+        _trayIcon.Dispose();
+        _trayMenu.Dispose();
+        _trayIconImage.Dispose();
         base.OnClosed(e);
     }
 }

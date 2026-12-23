@@ -121,7 +121,8 @@ public sealed class ProxyAndLogTests : IDisposable
         var manager = new SystemProxyManager(BackupPath, backend);
 
         Assert.False(manager.TryEnable("127.0.0.1:42003", out _));
-        Assert.True(manager.IsManaged);
+        Assert.False(manager.IsManaged);
+        Assert.True(manager.HasPendingRollback);
         Assert.True(File.Exists(BackupPath));
 
         backend.ThrowOnRestore = false;
@@ -129,6 +130,33 @@ public sealed class ProxyAndLogTests : IDisposable
         Assert.True(restarted.TryRecoverPending(out _));
         Assert.Equal(original, backend.State);
         Assert.False(File.Exists(BackupPath));
+    }
+
+    [Fact]
+    public void Refused_activation_without_registry_changes_clears_its_recovery_backup_on_disconnect()
+    {
+        var original = new SystemProxyRegistryState(
+            new(true, "Dword", "0"), new(true, "String", "previous.proxy:8080"),
+            new(true, "String", "localhost"), new(false, "", null));
+        var backend = new DeniedBackend(original);
+        var manager = new SystemProxyManager(BackupPath, backend);
+
+        Assert.False(manager.TryEnable("127.0.0.1:42005", out var message));
+
+        Assert.Contains("本地代理仍可使用", message);
+        Assert.False(manager.IsManaged);
+        Assert.True(manager.HasPendingRollback);
+        Assert.True(File.Exists(BackupPath));
+        Assert.Equal(original, backend.State);
+
+        Assert.True(manager.TryDisable(out var cleanup));
+        Assert.Contains("保持原样", cleanup);
+        Assert.False(manager.HasPendingRollback);
+        Assert.False(File.Exists(BackupPath));
+        Assert.Equal(original, backend.State);
+        // Only the failed rollback inside TryEnable attempted a restore; disconnect
+        // observed unchanged values and did not issue another registry write.
+        Assert.Equal(1, backend.RestoreCount);
     }
 
     [Fact]
@@ -220,6 +248,19 @@ public sealed class ProxyAndLogTests : IDisposable
             RestoreCount++;
             if (ThrowOnRestore) throw new IOException("simulated restore failure");
             State = original;
+        }
+    }
+
+    private sealed class DeniedBackend(SystemProxyRegistryState state) : ISystemProxyBackend
+    {
+        public SystemProxyRegistryState State { get; set; } = state;
+        public int RestoreCount { get; private set; }
+        public SystemProxyRegistryState Read() => State;
+        public void Apply(string server, string bypassList) => throw new UnauthorizedAccessException("simulated denied open");
+        public void Restore(SystemProxyRegistryState original)
+        {
+            RestoreCount++;
+            throw new UnauthorizedAccessException("simulated denied restore");
         }
     }
 }

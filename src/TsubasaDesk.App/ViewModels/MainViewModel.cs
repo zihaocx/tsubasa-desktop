@@ -21,12 +21,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private readonly YamabikoEngine _engine;
     private readonly SystemProxyManager _systemProxy;
     private readonly DispatcherTimer _timer;
+    private readonly SemaphoreSlim _connectionGate = new(1, 1);
     private TunnelProfile? _selected;
     private EngineSnapshot _snapshot = new(EnginePhase.Idle, false, "", "", 0, 0, 0, 0, "", "", null);
     private string _systemProxyMessage = "";
     private bool _proxyAttempted;
     private DateTimeOffset _lastTrafficLog;
     private bool _suppressPersist;
+    private string? _activeProfileId;
+    private bool _switching;
+    private bool _reconciling;
+    private bool _disposeStarted;
+    private Task? _reconcileTask;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string, bool>? Notice;
@@ -92,7 +98,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         DataDirectory = ProfileStore.DefaultDirectory();
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
         ThemeManager.ThemeChanged += OnThemeChanged;
-        Log.Info($"Tsubasa Desk 0.4.0 启动；数据目录：{DataDirectory}");
+        Log.Info($"Tsubasa Desk 0.4.1 启动；数据目录：{DataDirectory}");
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
         {
@@ -115,8 +121,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         set
         {
             if (ReferenceEquals(_selected, value)) return;
-            // The engine is bound to the selected profile while active.
-            if (_engine.IsActive && _selected is not null && value is not null && value.Id != _selected.Id)
+            // A connected session always has a selected node. Keep it while its replacement is starting.
+            if (value is null && _engine.IsActive)
             {
                 OnPropertyChanged();
                 return;
@@ -128,6 +134,83 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 catch (Exception ex) { ReportStorageFailure("无法记住当前节点", ex); }
             }
             OnPropertyChanged();
+            OnPropertyChanged(string.Empty);
+            // Selection is the single source of truth: while connected, choosing another node
+            // moves the live session (and its system proxy) to that node without an extra click.
+            if (!_disposeStarted && value is not null && _engine.IsActive && value.Id != _activeProfileId)
+                QueueReconcile();
+        }
+    }
+
+    private void QueueReconcile()
+    {
+        if (_disposeStarted || _reconciling) return;
+        _reconciling = true;
+        _reconcileTask = ReconcileConnectionAsync();
+    }
+
+    /// <summary>Rearms the active session for the latest selection. All engine start/stop calls are serialized.</summary>
+    private async Task ReconcileConnectionAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                await _connectionGate.WaitAsync();
+                try
+                {
+                    if (_disposeStarted || !_engine.IsActive) break;
+                    var target = _selected;
+                    if (target is null || target.Id == _activeProfileId) break;
+
+                    _switching = true;
+                    var leaving = Profiles.FirstOrDefault(p => p.Id == _activeProfileId)?.Name ?? "当前节点";
+                    var profile = target.Clone();
+                    Log.Info($"正在切换节点：「{leaving}」→「{profile.Name}」；将重新建立加密通道并更新 Windows 系统代理。");
+                    try
+                    {
+                        // StopAsync releases the local listener and lets PollEngine restore the original proxy first.
+                        var stopping = _engine.StopAsync();
+                        PollEngine();
+                        await stopping;
+                        _activeProfileId = null;
+                        PollEngine();
+                        if (_disposeStarted) break;
+
+                        // Another click may have arrived while the old core was stopping. Only start the latest choice.
+                        target = _selected;
+                        if (target is null) break;
+                        profile = target.Clone();
+                        _activeProfileId = profile.Id;
+                        _lastTrafficLog = default;
+                        Log.Info($"切换连接：启动节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；智能分流「绕过大陆」：{(profile.BypassMainland ? "开启" : "关闭")}。");
+                        var starting = _engine.StartAsync(profile);
+                        PollEngine();
+                        await starting;
+                        PollEngine();
+                        // If the user chose yet another node during startup, consume it in the next iteration.
+                        if (_selected?.Id == profile.Id) break;
+                    }
+                    catch (Exception ex)
+                    {
+                        PollEngine();
+                        Log.Error($"无法切换到节点「{profile.Name}」：{ex.Message}");
+                        Notice?.Invoke(string.IsNullOrWhiteSpace(ex.Message) ? $"无法切换到节点「{profile.Name}」。" : ex.Message, true);
+                        break;
+                    }
+                }
+                finally { _connectionGate.Release(); }
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"切换节点时发生意外错误：{ex.Message}");
+        }
+        finally
+        {
+            _switching = false;
+            _reconciling = false;
+            PollEngine();
             OnPropertyChanged(string.Empty);
         }
     }
@@ -207,14 +290,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private void UpdateSystemProxy(EngineSnapshot next)
     {
         var wasManaged = _systemProxy.IsManaged;
+        var hadPendingRollback = _systemProxy.HasPendingRollback;
         if (next.Phase != EnginePhase.Running || !next.Secured)
         {
             _proxyAttempted = false;
-            if (wasManaged)
+            if (wasManaged || hadPendingRollback)
             {
                 var restored = _systemProxy.TryDisable(out var message);
                 _systemProxyMessage = message;
-                if (!restored && _systemProxy.IsManaged)
+                if (!restored && (_systemProxy.IsManaged || _systemProxy.HasPendingRollback))
                     Notice?.Invoke(message, true);
             }
             return;
@@ -241,30 +325,44 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public async Task ToggleConnectionAsync()
     {
-        if (_snapshot.Phase == EnginePhase.Stopping) return;
-        if (_engine.IsActive)
-        {
-            Log.Info("已请求断开连接。");
-            try { await _engine.StopAsync(); }
-            finally { PollEngine(); }
-            Notice?.Invoke(_systemProxy.IsManaged ? "连接已断开；但系统代理恢复失败，请查看运行日志。" : "连接已断开，本地端口已关闭，Windows 系统代理已恢复。", _systemProxy.IsManaged);
-            return;
-        }
-        if (SelectedProfile is null) return;
-        var profile = SelectedProfile.Clone();
-        _lastTrafficLog = default;
-        Log.Info($"请求连接节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；智能分流「绕过大陆」：{(profile.BypassMainland ? "开启" : "关闭")}。");
+        await _connectionGate.WaitAsync();
         try
         {
-            await _engine.StartAsync(profile);
-            PollEngine();
+            if (_disposeStarted) return;
+            if (_engine.IsActive)
+            {
+                Log.Info("已请求断开连接。");
+                try { await _engine.StopAsync(); }
+                finally
+                {
+                    _activeProfileId = null;
+                    PollEngine();
+                }
+                var proxyNeedsAttention = _systemProxy.IsManaged || _systemProxy.HasPendingRollback;
+                Notice?.Invoke(proxyNeedsAttention ? "连接已断开；但系统代理恢复失败，请查看运行日志。" : "连接已断开，本地端口已关闭，Windows 系统代理已恢复。", proxyNeedsAttention);
+                return;
+            }
+            if (SelectedProfile is null) return;
+            var profile = SelectedProfile.Clone();
+            _activeProfileId = profile.Id;
+            _lastTrafficLog = default;
+            Log.Info($"请求连接节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；智能分流「绕过大陆」：{(profile.BypassMainland ? "开启" : "关闭")}。");
+            try
+            {
+                var starting = _engine.StartAsync(profile);
+                PollEngine();
+                await starting;
+                PollEngine();
+            }
+            catch (Exception ex)
+            {
+                _activeProfileId = null;
+                PollEngine();
+                Log.Error($"无法启动连接：{ex.Message}");
+                Notice?.Invoke(string.IsNullOrWhiteSpace(ex.Message) ? "无法启动连接。" : ex.Message, true);
+            }
         }
-        catch (Exception ex)
-        {
-            PollEngine();
-            Log.Error($"无法启动连接：{ex.Message}");
-            Notice?.Invoke(string.IsNullOrWhiteSpace(ex.Message) ? "无法启动连接。" : ex.Message, true);
-        }
+        finally { _connectionGate.Release(); }
     }
 
     public void Upsert(TunnelProfile profile)
@@ -345,11 +443,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public string NodeCountText => Profiles.Count == 1 ? "1 个节点" : $"{Profiles.Count} 个节点";
     public string DetailSummary => SelectedProfile is null ? "" : SelectedProfile.ServerCountText + " · 本地代理";
     public bool IsActive => _snapshot.Phase is EnginePhase.Starting or EnginePhase.Running or EnginePhase.Stopping;
-    public string ConnectLabel => _snapshot.Phase == EnginePhase.Stopping ? "正在断开…" : _snapshot.Phase == EnginePhase.Starting ? "取消连接" : "断开连接";
-    public string IdleConnectLabel => _snapshot.Phase == EnginePhase.Starting ? "正在连接…" : "连接节点";
+    public string ConnectLabel => _snapshot.Phase == EnginePhase.Stopping ? (_switching ? "正在切换…" : "正在断开…") : _snapshot.Phase == EnginePhase.Starting ? "取消连接" : "断开连接";
+    public string IdleConnectLabel => _snapshot.Phase == EnginePhase.Starting ? (_switching ? "正在切换…" : "正在连接…") : "连接节点";
     public bool CanPressConnect => CanConnect && _snapshot.Phase != EnginePhase.Starting;
 
-    public string StatusLabel => _snapshot.Phase switch
+    public string StatusLabel => _switching && _snapshot.Phase is EnginePhase.Starting or EnginePhase.Stopping ? "正在切换" : _snapshot.Phase switch
     {
         EnginePhase.Starting => "正在连接",
         EnginePhase.Running when _snapshot.Secured => "已保护",
@@ -359,7 +457,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _ => "未连接"
     };
 
-    public string HeroStatus => _snapshot.Phase switch
+    public string HeroStatus => _switching && _snapshot.Phase == EnginePhase.Starting ? "正在建立新的安全通道" : _switching && _snapshot.Phase == EnginePhase.Stopping ? "正在切换节点" : _snapshot.Phase switch
     {
         EnginePhase.Starting => "正在建立安全通道",
         EnginePhase.Running when _snapshot.Secured => "加密隧道已连通",
@@ -369,7 +467,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _ => "静候起飞"
     };
 
-    public string HeroTitle => _snapshot.Phase switch
+    public string HeroTitle => _switching && _snapshot.Phase is EnginePhase.Starting or EnginePhase.Stopping ? "正在切换节点…" : _snapshot.Phase switch
     {
         EnginePhase.Starting => "正在建立安全通道…",
         EnginePhase.Running when _snapshot.Secured => "连接已保护",
@@ -384,6 +482,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         get
         {
             var name = SelectedProfile?.Name ?? "当前节点";
+            if (_switching && _snapshot.Phase is EnginePhase.Starting or EnginePhase.Stopping)
+                return _snapshot.Phase == EnginePhase.Stopping
+                    ? $"正在安全切换至 {name}，旧的本地代理正在关闭。"
+                    : $"正在通过 {name} 建立新的加密通道，就绪后将自动更新 Windows 系统代理。";
             return _snapshot.Phase switch
             {
                 EnginePhase.Starting => $"正在通过 {name} 协商加密通道，请稍候。",
@@ -391,7 +493,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     ? $"代理流量正通过 {name} 加密传输，Windows 系统代理已接管。"
                     : SelectedProfile?.AutoSystemProxy == false
                         ? $"代理流量正通过 {name} 加密传输，本地代理端口已就绪。"
-                        : $"加密通道已通过 {name} 连通，正在准备接管 Windows 系统代理。",
+                        : _proxyAttempted && !string.IsNullOrWhiteSpace(_systemProxyMessage)
+                            ? $"加密通道已通过 {name} 连通，但 Windows 系统代理未接管；本地代理仍可使用。"
+                            : $"加密通道已通过 {name} 连通，正在准备接管 Windows 系统代理。",
                 EnginePhase.Running => "连接核心已启动，正在等待远端节点确认安全会话。",
                 EnginePhase.Stopping => "正在关闭本地代理并停止连接核心。",
                 EnginePhase.Faulted => string.IsNullOrWhiteSpace(_snapshot.Error) ? "请检查节点配置后重试，或查看下方提示。" : _snapshot.Error,
@@ -454,16 +558,22 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public string ProxyText => _snapshot.Phase == EnginePhase.Running && _snapshot.Secured
         ? _snapshot.ProxyAddress
         : _snapshot.Phase == EnginePhase.Running ? "等待隧道就绪…"
-        : _snapshot.Phase == EnginePhase.Starting ? "正在启动核心…"
+        : _snapshot.Phase == EnginePhase.Starting ? (_switching ? "正在切换节点…" : "正在启动核心…")
+        : _switching && _snapshot.Phase == EnginePhase.Stopping ? "正在切换节点…"
         : _snapshot.Phase == EnginePhase.Faulted ? "代理不可用"
         : "连接后可用";
     public bool SystemProxyManaged => _systemProxy.IsManaged;
-    public string SystemProxyRuleText => _systemProxy.IsManaged ? "已接管" : SelectedProfile?.AutoSystemProxy == false ? "已关闭" : "未接管";
+    public string SystemProxyRuleText => _switching && _snapshot.Phase is EnginePhase.Starting or EnginePhase.Stopping ? "切换中" : _systemProxy.IsManaged ? "已接管" : SelectedProfile?.AutoSystemProxy == false ? "已关闭" : "未接管";
     public Brush SystemProxyRuleBrush => ThemeManager.Brush(_systemProxy.IsManaged ? "RuleActiveBrush" : "RuleInactiveBrush", _systemProxy.IsManaged ? "#45E0C0" : "#8CA5C3");
     public string ProxyHint
     {
         get
         {
+            if (_switching && _snapshot.Phase is EnginePhase.Starting or EnginePhase.Stopping)
+            {
+                var name = SelectedProfile?.Name ?? "新节点";
+                return $"正在切换至「{name}」：正在重新建立本地代理通道，隧道就绪后将自动更新 Windows 系统代理设置。";
+            }
             var routing = _snapshot.Phase == EnginePhase.Running && _snapshot.Secured
                 ? (_snapshot.SmartRouting
                     ? "已启用绕过大陆：Google 与境外经隧道，国内及私有地址直连。"
@@ -506,16 +616,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (_disposeStarted) return;
+        _disposeStarted = true;
         ThemeManager.ThemeChanged -= OnThemeChanged;
         _timer.Stop();
         Log.Info("Tsubasa Desk 正在退出…");
-        await _engine.DisposeAsync();
-        if (_systemProxy.IsManaged)
+        if (_reconcileTask is not null)
         {
-            var restored = _systemProxy.TryDisable(out var message);
-            if (restored) Log.Info(message); else Log.Error(message);
+            try { await _reconcileTask; } catch { /* Shutdown still releases the engine below. */ }
         }
-        Log.Info("Tsubasa Desk 已退出。");
+        await _connectionGate.WaitAsync();
+        try
+        {
+            await _engine.DisposeAsync();
+            if (_systemProxy.IsManaged || _systemProxy.HasPendingRollback)
+            {
+                var restored = _systemProxy.TryDisable(out var message);
+                if (restored) Log.Info(message); else Log.Error(message);
+            }
+            Log.Info("Tsubasa Desk 已退出。");
+        }
+        finally { _connectionGate.Release(); }
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>

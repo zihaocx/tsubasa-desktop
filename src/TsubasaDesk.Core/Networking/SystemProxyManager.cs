@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Win32;
@@ -73,42 +74,89 @@ public sealed class RegistrySystemProxyBackend : ISystemProxyBackend
 
     public void Apply(string server, string bypassList)
     {
-        // Use the native registry API directly: some restricted desktop shells expose a readable
-        // HKCU view to managed RegistryKey.OpenSubKey(..., writable:true) but still allow the
-        // signed-in user's own WinINET values to be updated. Never request elevation for HKCU.
-        var key = OpenWritable();
         try
         {
-            // Enable is written last, so Windows never sees a half-written proxy configuration.
-            WriteString(key, "ProxyOverride", bypassList);
-            WriteString(key, "ProxyServer", server);
-            DeleteValue(key, "AutoConfigURL");
-            WriteDword(key, "ProxyEnable", 1);
+            // Prefer the native API: some restricted desktop shells allow it to update the
+            // signed-in user's own WinINET values while managed writable views are blocked.
+            var key = OpenWritable();
+            try
+            {
+                // Enable is written last, so Windows never sees a half-written proxy configuration.
+                WriteString(key, "ProxyOverride", bypassList);
+                WriteString(key, "ProxyServer", server);
+                DeleteValue(key, "AutoConfigURL");
+                WriteDword(key, "ProxyEnable", 1);
+            }
+            finally
+            {
+                RegCloseKey(key);
+            }
         }
-        finally
+        catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException)
         {
-            RegCloseKey(key);
+            // Conversely, certain application sandboxes expose the managed HKCU view but deny
+            // advapi32 directly. Both paths change only this user's WinINET values.
+            using var key = OpenManagedWritable();
+            key.SetValue("ProxyOverride", bypassList, RegistryValueKind.String);
+            key.SetValue("ProxyServer", server, RegistryValueKind.String);
+            key.DeleteValue("AutoConfigURL", throwOnMissingValue: false);
+            key.SetValue("ProxyEnable", 1, RegistryValueKind.DWord);
         }
         NotifyWinInet();
     }
 
     public void Restore(SystemProxyRegistryState state)
     {
-        var key = OpenWritable();
         try
         {
-            // Restore the enabled flag first: if a later write fails, the user is not left
-            // pointing at our local port while the app is shutting down.
-            RestoreValue(key, "ProxyEnable", state.ProxyEnable);
-            RestoreValue(key, "ProxyServer", state.ProxyServer);
-            RestoreValue(key, "ProxyOverride", state.ProxyOverride);
-            RestoreValue(key, "AutoConfigURL", state.AutoConfigUrl);
+            var key = OpenWritable();
+            try
+            {
+                // Restore the enabled flag first: if a later write fails, the user is not left
+                // pointing at our local port while the app is shutting down.
+                RestoreValue(key, "ProxyEnable", state.ProxyEnable);
+                RestoreValue(key, "ProxyServer", state.ProxyServer);
+                RestoreValue(key, "ProxyOverride", state.ProxyOverride);
+                RestoreValue(key, "AutoConfigURL", state.AutoConfigUrl);
+            }
+            finally
+            {
+                RegCloseKey(key);
+            }
         }
-        finally
+        catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException)
         {
-            RegCloseKey(key);
+            using var key = OpenManagedWritable();
+            RestoreManagedValue(key, "ProxyEnable", state.ProxyEnable);
+            RestoreManagedValue(key, "ProxyServer", state.ProxyServer);
+            RestoreManagedValue(key, "ProxyOverride", state.ProxyOverride);
+            RestoreManagedValue(key, "AutoConfigURL", state.AutoConfigUrl);
         }
         NotifyWinInet();
+    }
+
+    private static RegistryKey OpenManagedWritable() =>
+        Registry.CurrentUser.OpenSubKey(SettingsKey, writable: true)
+        ?? throw new UnauthorizedAccessException("Windows 拒绝了当前用户 Internet 设置的写入权限。");
+
+    private static void RestoreManagedValue(RegistryKey key, string name, ProxyRegistryValue value)
+    {
+        if (!value.Exists)
+        {
+            key.DeleteValue(name, throwOnMissingValue: false);
+            return;
+        }
+        switch (value.Kind)
+        {
+            case "Dword" when int.TryParse(value.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number):
+                key.SetValue(name, number, RegistryValueKind.DWord);
+                break;
+            case "String":
+                key.SetValue(name, value.Value ?? "", RegistryValueKind.String);
+                break;
+            default:
+                throw new InvalidOperationException($"保存的 Windows 代理设置 {name} 无法还原。");
+        }
     }
 
     private static UIntPtr OpenWritable()
@@ -188,11 +236,14 @@ public sealed class SystemProxyManager
     private readonly AppLog? _log;
     private readonly object _gate = new();
     private bool _managed;
+    private bool _pendingRollback;
     private string _address = "";
     private string _managedBypass = "";
 
     public string BackupPath { get; }
     public bool IsManaged { get { lock (_gate) return _managed; } }
+    /// <summary>True when this process failed to finish rolling back an activation attempt.</summary>
+    public bool HasPendingRollback { get { lock (_gate) return _pendingRollback; } }
 
     public SystemProxyManager(string backupPath, ISystemProxyBackend backend, AppLog? log = null)
     {
@@ -219,7 +270,11 @@ public sealed class SystemProxyManager
         lock (_gate)
         {
             message = "";
-            if (_managed || !File.Exists(BackupPath)) return false;
+            if (_managed || !File.Exists(BackupPath))
+            {
+                _pendingRollback = false;
+                return false;
+            }
             Backup backup;
             try
             {
@@ -228,6 +283,7 @@ public sealed class SystemProxyManager
             }
             catch (Exception ex)
             {
+                _pendingRollback = true;
                 message = $"检测到系统代理恢复文件，但无法读取：{ex.Message}";
                 _log?.Warn(message);
                 return false;
@@ -235,15 +291,26 @@ public sealed class SystemProxyManager
             try
             {
                 var current = _backend.Read();
+                if (current == backup.Original)
+                {
+                    // Activation was refused before changing any value (or was already undone).
+                    TryDeleteBackup();
+                    _pendingRollback = false;
+                    message = "连接前的 Windows 系统代理设置保持原样。";
+                    _log?.Info(message);
+                    return true;
+                }
                 if (!StillOwns(current, backup))
                 {
                     TryDeleteBackup();
+                    _pendingRollback = false;
                     message = "上次异常退出后系统代理已被其他程序修改，已保留当前设置。";
                     _log?.Info(message);
                     return false;
                 }
                 _backend.Restore(backup.Original);
                 TryDeleteBackup();
+                _pendingRollback = false;
                 message = "已恢复上次异常退出前的 Windows 系统代理设置。";
                 _log?.Info(message);
                 return true;
@@ -288,6 +355,7 @@ public sealed class SystemProxyManager
                     : existing.TrimEnd(';') + ";" + RegistrySystemProxyBackend.LocalBypass;
                 var backup = new Backup(1, Environment.ProcessId, DateTimeOffset.Now, server, bypass, original);
                 WriteBackup(backup);
+                _pendingRollback = false;
                 try
                 {
                     _backend.Apply(server, bypass);
@@ -302,6 +370,7 @@ public sealed class SystemProxyManager
                     }
                     catch (Exception rollbackError)
                     {
+                        _pendingRollback = true;
                         _log?.Error($"系统代理部分写入后的回滚失败：{rollbackError}");
                     }
                     throw new InvalidOperationException("写入 Windows 系统代理设置失败。", applyError);
@@ -309,13 +378,16 @@ public sealed class SystemProxyManager
                 _address = server;
                 _managedBypass = bypass;
                 _managed = true;
+                _pendingRollback = false;
                 message = $"Windows 系统代理已启用，HTTP/HTTPS 流量将经 {server} 进入加密隧道。";
                 _log?.Info($"系统代理已接管：ProxyEnable=1，ProxyServer={server}；已备份原设置。");
                 return true;
             }
             catch (Exception ex)
             {
-                _managed = File.Exists(BackupPath);
+                // A retained backup is only for recovery. It does not mean that Windows
+                // accepted our proxy values, so never report takeover until Apply succeeds.
+                _managed = false;
                 message = $"无法启用 Windows 系统代理：{ex.Message}。本地代理仍可使用，隧道不受影响。";
                 _log?.Error(message);
                 _log?.Error($"系统代理接管诊断：{ex}");
@@ -341,6 +413,7 @@ public sealed class SystemProxyManager
                     if (!StillOwns(_backend.Read(), backup))
                     {
                         _managed = false;
+                        _pendingRollback = false;
                         _address = "";
                         TryDeleteBackup();
                         message = "检测到 Windows 系统代理已被其他程序修改，已保留新设置，未用旧备份覆盖。";
@@ -356,6 +429,7 @@ public sealed class SystemProxyManager
                     return TryRecoverPending(out message);
                 }
                 _managed = false;
+                _pendingRollback = false;
                 _address = "";
                 _managedBypass = "";
                 TryDeleteBackup();
@@ -364,6 +438,7 @@ public sealed class SystemProxyManager
             }
             catch (Exception ex)
             {
+                _pendingRollback = File.Exists(BackupPath);
                 message = $"恢复 Windows 系统代理失败：{ex.Message}。备份已保留，可重启应用后自动重试。";
                 _log?.Error(message);
                 return false;
