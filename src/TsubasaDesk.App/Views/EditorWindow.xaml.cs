@@ -109,7 +109,9 @@ public partial class EditorWindow : Window
         candidate.Paths = paths;
         candidate.Harq = HarqToggle.IsChecked == true;
         candidate.Obfs = ObfsToggle.IsChecked == true;
-        candidate.ObfsPrefix = candidate.Obfs ? "tls" : "none";
+        // This editor does not expose an obfuscation-prefix choice. Preserve a
+        // server-provided prefix instead of silently switching it to TLS.
+        candidate.ObfsPrefix = candidate.Obfs ? candidate.ObfsPrefix : "none";
         candidate.KeepaliveSeconds = keepalive;
         candidate.HopSeconds = hop;
         candidate.Transport = "udp";

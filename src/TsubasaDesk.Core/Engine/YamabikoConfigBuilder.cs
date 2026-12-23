@@ -48,9 +48,11 @@ public static class YamabikoConfigBuilder
         sb.AppendLine();
         sb.AppendLine("[obfs]");
         sb.Append("enabled = ").AppendLine(p.Obfs ? "true" : "false");
-        // Android's links default obfsPrefix to "none" even when obfs is on;
-        // upstream Yamabiko expects the TLS prefix whenever obfuscation is enabled.
-        sb.Append("prefix = \"").Append(p.Obfs ? "tls" : "none").AppendLine("\"");
+        // Keep the prefix selected by the profile. Raw Yamabiko configurations
+        // may deliberately use obfuscation with prefix "none"; forcing TLS
+        // there makes the server silently discard the handshake.
+        var prefix = p.Obfs && p.ObfsPrefix == "tls" ? "tls" : "none";
+        sb.Append("prefix = \"").Append(prefix).AppendLine("\"");
         sb.AppendLine();
         sb.AppendLine("[route]");
         // In local-proxy mode every proxied flow should use the selected exit.

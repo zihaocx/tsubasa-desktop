@@ -69,9 +69,10 @@ public sealed class YamabikoConfigBuilderTests
     }
 
     [Theory]
-    [InlineData(true, "none", "prefix = \"tls\"")]
+    [InlineData(true, "none", "prefix = \"none\"")]
+    [InlineData(true, "tls", "prefix = \"tls\"")]
     [InlineData(false, "tls", "prefix = \"none\"")]
-    public void Prefix_matches_upstream_wire_requirements_regardless_of_link_default(bool obfs, string linkPrefix, string expected)
+    public void Obfuscation_prefix_preserves_the_validated_profile_value(bool obfs, string linkPrefix, string expected)
     {
         var profile = TestProfiles.Valid();
         profile.Obfs = obfs;
