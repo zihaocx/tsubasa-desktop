@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using TsubasaDesk.Core.Diagnostics;
 using TsubasaDesk.Core.Models;
 
 namespace TsubasaDesk.Core.Engine;
@@ -34,6 +35,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
     private readonly object _gate = new();
     private readonly string _binaryPath;
     private readonly string _runtimeDirectory;
+    private readonly AppLog? _logSink;
     private readonly ConcurrentQueue<string> _log = new();
     private readonly HttpClient _http;
     private Process? _process;
@@ -51,10 +53,11 @@ public sealed class YamabikoEngine : IAsyncDisposable
     public bool IsActive { get { lock (_gate) return _phase is EnginePhase.Starting or EnginePhase.Running or EnginePhase.Stopping; } }
     public bool IsRunning { get { lock (_gate) return _phase is EnginePhase.Starting or EnginePhase.Running; } }
 
-    public YamabikoEngine(string binaryPath, string runtimeDirectory)
+    public YamabikoEngine(string binaryPath, string runtimeDirectory, AppLog? logSink = null)
     {
         _binaryPath = binaryPath;
         _runtimeDirectory = runtimeDirectory;
+        _logSink = logSink;
         var handler = new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(1200) };
     }
@@ -164,6 +167,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
             while (await reader.ReadLineAsync() is { } line)
             {
                 if (string.IsNullOrWhiteSpace(line)) continue;
+                _logSink?.Core(line);
                 lock (_gate) { if (generation != _generation) return; }
                 _log.Enqueue(line);
                 while (_log.Count > 160 && _log.TryDequeue(out _)) { }
@@ -221,7 +225,12 @@ public sealed class YamabikoEngine : IAsyncDisposable
                     faulted = true;
                 }
             }
-            if (faulted) TryDeleteRuntimeConfig();
+            if (faulted)
+            {
+                var failure = Snapshot().Error;
+                if (!string.IsNullOrWhiteSpace(failure)) _logSink?.Error(failure);
+                TryDeleteRuntimeConfig();
+            }
         }
         catch { /* Never surface background observer exceptions. */ }
     }

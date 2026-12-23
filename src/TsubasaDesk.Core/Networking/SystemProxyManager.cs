@@ -1,0 +1,406 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
+using TsubasaDesk.Core.Diagnostics;
+
+namespace TsubasaDesk.Core.Networking;
+
+/// <summary>One persisted Internet Settings value, including whether it existed at all.</summary>
+public sealed record ProxyRegistryValue(bool Exists, string Kind, string? Value)
+{
+    public static ProxyRegistryValue Missing { get; } = new(false, "", null);
+}
+
+public sealed record SystemProxyRegistryState(
+    ProxyRegistryValue ProxyEnable,
+    ProxyRegistryValue ProxyServer,
+    ProxyRegistryValue ProxyOverride,
+    ProxyRegistryValue AutoConfigUrl);
+
+/// <summary>Abstraction over the current user's WinINET proxy settings for tests and recovery.</summary>
+public interface ISystemProxyBackend
+{
+    SystemProxyRegistryState Read();
+    void Apply(string server, string bypassList);
+    void Restore(SystemProxyRegistryState state);
+}
+
+/// <summary>Current-user Internet Settings. Changing these values does not require elevation.</summary>
+public sealed class RegistrySystemProxyBackend : ISystemProxyBackend
+{
+    internal const string SettingsKey = @"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
+    public const string LocalBypass = "<local>;localhost;127.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;172.20.*;172.21.*;172.22.*;172.23.*;172.24.*;172.25.*;172.26.*;172.27.*;172.28.*;172.29.*;172.30.*;172.31.*;192.168.*";
+
+    private const int InternetOptionRefresh = 37;
+    private const int InternetOptionSettingsChanged = 39;
+
+    private static readonly UIntPtr CurrentUserRoot = new(0x80000001u);
+    private const uint KeyQueryValue = 0x0001;
+    private const uint KeySetValue = 0x0002;
+    private const uint RegistryString = 1;
+    private const uint RegistryDword = 4;
+    private const int ErrorSuccess = 0;
+    private const int ErrorFileNotFound = 2;
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = false)]
+    private static extern int RegOpenKeyExW(UIntPtr key, string subKey, uint options, uint desiredAccess, out UIntPtr result);
+
+    [DllImport("advapi32.dll", SetLastError = false)]
+    private static extern int RegCloseKey(UIntPtr key);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = false)]
+    private static extern int RegSetValueExW(UIntPtr key, string name, uint reserved, uint type, byte[] data, uint dataLength);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = false)]
+    private static extern int RegDeleteValueW(UIntPtr key, string name);
+
+    [DllImport("wininet.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool InternetSetOption(IntPtr internet, int option, IntPtr buffer, int bufferLength);
+
+    public SystemProxyRegistryState Read()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(SettingsKey, writable: false)
+            ?? throw new InvalidOperationException("无法读取当前用户的 Windows Internet 设置。");
+        return new SystemProxyRegistryState(
+            ReadValue(key, "ProxyEnable"),
+            ReadValue(key, "ProxyServer"),
+            ReadValue(key, "ProxyOverride"),
+            ReadValue(key, "AutoConfigURL"));
+    }
+
+    public void Apply(string server, string bypassList)
+    {
+        // Use the native registry API directly: some restricted desktop shells expose a readable
+        // HKCU view to managed RegistryKey.OpenSubKey(..., writable:true) but still allow the
+        // signed-in user's own WinINET values to be updated. Never request elevation for HKCU.
+        var key = OpenWritable();
+        try
+        {
+            // Enable is written last, so Windows never sees a half-written proxy configuration.
+            WriteString(key, "ProxyOverride", bypassList);
+            WriteString(key, "ProxyServer", server);
+            DeleteValue(key, "AutoConfigURL");
+            WriteDword(key, "ProxyEnable", 1);
+        }
+        finally
+        {
+            RegCloseKey(key);
+        }
+        NotifyWinInet();
+    }
+
+    public void Restore(SystemProxyRegistryState state)
+    {
+        var key = OpenWritable();
+        try
+        {
+            // Restore the enabled flag first: if a later write fails, the user is not left
+            // pointing at our local port while the app is shutting down.
+            RestoreValue(key, "ProxyEnable", state.ProxyEnable);
+            RestoreValue(key, "ProxyServer", state.ProxyServer);
+            RestoreValue(key, "ProxyOverride", state.ProxyOverride);
+            RestoreValue(key, "AutoConfigURL", state.AutoConfigUrl);
+        }
+        finally
+        {
+            RegCloseKey(key);
+        }
+        NotifyWinInet();
+    }
+
+    private static UIntPtr OpenWritable()
+    {
+        var error = RegOpenKeyExW(CurrentUserRoot, SettingsKey, 0, KeyQueryValue | KeySetValue, out var key);
+        if (error != ErrorSuccess)
+            throw new UnauthorizedAccessException($"Windows 拒绝了当前用户 Internet 设置的写入权限（Win32 错误 {error}）。");
+        return key;
+    }
+
+    private static void WriteString(UIntPtr key, string name, string value)
+    {
+        var data = Encoding.Unicode.GetBytes(value + "\0");
+        SetValue(key, name, RegistryString, data);
+    }
+
+    private static void WriteDword(UIntPtr key, string name, int value) =>
+        SetValue(key, name, RegistryDword, BitConverter.GetBytes(value));
+
+    private static void SetValue(UIntPtr key, string name, uint type, byte[] data)
+    {
+        var error = RegSetValueExW(key, name, 0, type, data, (uint)data.Length);
+        if (error != ErrorSuccess)
+            throw new IOException($"无法写入 Windows 代理设置 {name}（Win32 错误 {error}）。");
+    }
+
+    private static void DeleteValue(UIntPtr key, string name)
+    {
+        var error = RegDeleteValueW(key, name);
+        if (error != ErrorSuccess && error != ErrorFileNotFound)
+            throw new IOException($"无法清除 Windows 代理设置 {name}（Win32 错误 {error}）。");
+    }
+
+    private static ProxyRegistryValue ReadValue(RegistryKey key, string name)
+    {
+        var value = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if (value is null) return ProxyRegistryValue.Missing;
+        if (value is int number)
+            return new ProxyRegistryValue(true, "Dword", number.ToString(CultureInfo.InvariantCulture));
+        if (value is string text) return new ProxyRegistryValue(true, "String", text);
+        throw new InvalidOperationException($"Windows 代理设置 {name} 的值类型不受支持。");
+    }
+
+    private static void RestoreValue(UIntPtr key, string name, ProxyRegistryValue value)
+    {
+        if (!value.Exists)
+        {
+            DeleteValue(key, name);
+            return;
+        }
+        switch (value.Kind)
+        {
+            case "Dword" when int.TryParse(value.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number):
+                WriteDword(key, name, number);
+                break;
+            case "String":
+                WriteString(key, name, value.Value ?? "");
+                break;
+            default:
+                throw new InvalidOperationException($"保存的 Windows 代理设置 {name} 无法还原。");
+        }
+    }
+
+    private static void NotifyWinInet()
+    {
+        // Let already-running browsers and WinINET clients pick up the change immediately.
+        InternetSetOption(IntPtr.Zero, InternetOptionSettingsChanged, IntPtr.Zero, 0);
+        InternetSetOption(IntPtr.Zero, InternetOptionRefresh, IntPtr.Zero, 0);
+    }
+}
+
+/// <summary>Crash-safe owner of the Windows system proxy. Original user settings are restored on disconnect.</summary>
+public sealed class SystemProxyManager
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly ISystemProxyBackend _backend;
+    private readonly AppLog? _log;
+    private readonly object _gate = new();
+    private bool _managed;
+    private string _address = "";
+    private string _managedBypass = "";
+
+    public string BackupPath { get; }
+    public bool IsManaged { get { lock (_gate) return _managed; } }
+
+    public SystemProxyManager(string backupPath, ISystemProxyBackend backend, AppLog? log = null)
+    {
+        BackupPath = backupPath ?? throw new ArgumentNullException(nameof(backupPath));
+        _backend = backend ?? throw new ArgumentNullException(nameof(backend));
+        _log = log;
+    }
+
+    /// <summary>Uses the real Windows settings, with a per-user backup beside the encrypted node vault.</summary>
+    public static SystemProxyManager CreateForCurrentUser(string dataDirectory, AppLog? log = null) =>
+        new(Path.Combine(dataDirectory, "system-proxy-backup.json"), new RegistrySystemProxyBackend(), log);
+
+    private sealed record Backup(
+        int FormatVersion,
+        int OwnerPid,
+        DateTimeOffset CapturedAt,
+        string ManagedServer,
+        string ManagedBypass,
+        SystemProxyRegistryState Original);
+
+    /// <summary>Restores settings left behind by a previous process that crashed or was terminated.</summary>
+    public bool TryRecoverPending(out string message)
+    {
+        lock (_gate)
+        {
+            message = "";
+            if (_managed || !File.Exists(BackupPath)) return false;
+            Backup backup;
+            try
+            {
+                backup = JsonSerializer.Deserialize<Backup>(File.ReadAllText(BackupPath), JsonOptions)
+                    ?? throw new InvalidDataException("备份为空。");
+            }
+            catch (Exception ex)
+            {
+                message = $"检测到系统代理恢复文件，但无法读取：{ex.Message}";
+                _log?.Warn(message);
+                return false;
+            }
+            try
+            {
+                var current = _backend.Read();
+                if (!StillOwns(current, backup))
+                {
+                    TryDeleteBackup();
+                    message = "上次异常退出后系统代理已被其他程序修改，已保留当前设置。";
+                    _log?.Info(message);
+                    return false;
+                }
+                _backend.Restore(backup.Original);
+                TryDeleteBackup();
+                message = "已恢复上次异常退出前的 Windows 系统代理设置。";
+                _log?.Info(message);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = $"恢复 Windows 系统代理设置失败：{ex.Message}";
+                _log?.Error(message);
+                return false;
+            }
+        }
+    }
+
+    public bool TryEnable(string server, out string message)
+    {
+        lock (_gate)
+        {
+            message = "";
+            if (string.IsNullOrWhiteSpace(server))
+            {
+                message = "本地代理尚未就绪，无法设置系统代理。";
+                return false;
+            }
+            if (_managed && string.Equals(_address, server, StringComparison.Ordinal))
+            {
+                message = $"Windows 系统代理已指向 {server}。";
+                return true;
+            }
+            if (File.Exists(BackupPath))
+            {
+                message = "发现尚未恢复的系统代理备份；请先恢复或重启 Tsubasa Desk，未覆盖原设置。";
+                _log?.Warn(message);
+                return false;
+            }
+            SystemProxyRegistryState original;
+            try
+            {
+                original = _backend.Read();
+                var existing = original.ProxyOverride.Exists ? original.ProxyOverride.Value ?? "" : "";
+                var bypass = string.IsNullOrWhiteSpace(existing) ? RegistrySystemProxyBackend.LocalBypass
+                    : existing.Contains("<local>", StringComparison.OrdinalIgnoreCase) ? existing
+                    : existing.TrimEnd(';') + ";" + RegistrySystemProxyBackend.LocalBypass;
+                var backup = new Backup(1, Environment.ProcessId, DateTimeOffset.Now, server, bypass, original);
+                WriteBackup(backup);
+                try
+                {
+                    _backend.Apply(server, bypass);
+                }
+                catch (Exception applyError)
+                {
+                    // Best effort to remove a partial change. Keep the backup if this also fails.
+                    try
+                    {
+                        _backend.Restore(original);
+                        TryDeleteBackup();
+                    }
+                    catch (Exception rollbackError)
+                    {
+                        _log?.Error($"系统代理部分写入后的回滚失败：{rollbackError}");
+                    }
+                    throw new InvalidOperationException("写入 Windows 系统代理设置失败。", applyError);
+                }
+                _address = server;
+                _managedBypass = bypass;
+                _managed = true;
+                message = $"Windows 系统代理已启用，HTTP/HTTPS 流量将经 {server} 进入加密隧道。";
+                _log?.Info($"系统代理已接管：ProxyEnable=1，ProxyServer={server}；已备份原设置。");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _managed = File.Exists(BackupPath);
+                message = $"无法启用 Windows 系统代理：{ex.Message}。本地代理仍可使用，隧道不受影响。";
+                _log?.Error(message);
+                _log?.Error($"系统代理接管诊断：{ex}");
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Restores the exact original values unless another program has replaced ours since.</summary>
+    public bool TryDisable(out string message)
+    {
+        lock (_gate)
+        {
+            message = "";
+            if (!_managed && !File.Exists(BackupPath)) return false;
+            try
+            {
+                var backup = _managed && File.Exists(BackupPath)
+                    ? JsonSerializer.Deserialize<Backup>(File.ReadAllText(BackupPath), JsonOptions)
+                    : null;
+                if (backup is not null && _managed)
+                {
+                    if (!StillOwns(_backend.Read(), backup))
+                    {
+                        _managed = false;
+                        _address = "";
+                        TryDeleteBackup();
+                        message = "检测到 Windows 系统代理已被其他程序修改，已保留新设置，未用旧备份覆盖。";
+                        _log?.Warn(message);
+                        return false;
+                    }
+                    _backend.Restore(backup.Original);
+                    message = "已关闭 Tsubasa 系统代理，并恢复连接前的 Windows 设置。";
+                }
+                else
+                {
+                    // A partial earlier attempt left only the backup behind.
+                    return TryRecoverPending(out message);
+                }
+                _managed = false;
+                _address = "";
+                _managedBypass = "";
+                TryDeleteBackup();
+                _log?.Info(message);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = $"恢复 Windows 系统代理失败：{ex.Message}。备份已保留，可重启应用后自动重试。";
+                _log?.Error(message);
+                return false;
+            }
+        }
+    }
+
+    private bool StillOwns(SystemProxyRegistryState current, Backup backup) =>
+        (current.ProxyEnable.Exists && current.ProxyEnable.Kind == "Dword" && current.ProxyEnable.Value == "1")
+        && current.ProxyServer.Exists && current.ProxyServer.Kind == "String" && current.ProxyServer.Value == backup.ManagedServer
+        && current.ProxyOverride.Exists && current.ProxyOverride.Kind == "String" && current.ProxyOverride.Value == backup.ManagedBypass
+        && !current.AutoConfigUrl.Exists;
+
+    private void WriteBackup(Backup backup)
+    {
+        var directory = Path.GetDirectoryName(BackupPath)!;
+        Directory.CreateDirectory(directory);
+        var temp = BackupPath + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream))
+            {
+                writer.Write(JsonSerializer.Serialize(backup, JsonOptions));
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, BackupPath, overwrite: true);
+        }
+        finally
+        {
+            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+        }
+    }
+
+    private void TryDeleteBackup()
+    {
+        try { if (File.Exists(BackupPath)) File.Delete(BackupPath); } catch { }
+    }
+}

@@ -32,6 +32,8 @@ public sealed class TunnelProfile
     public bool Reorder { get; set; } = true;
     public int KeepaliveSeconds { get; set; } = 15;
     public int HopSeconds { get; set; }
+    /// <summary>Local preference: let Windows apps use our protected HTTP/SOCKS5 listener while connected.</summary>
+    public bool AutoSystemProxy { get; set; } = true;
 
     [JsonIgnore] public string Endpoint => Servers.Count > 0 ? Servers[0] : "未配置地址";
     [JsonIgnore] public string IdShort => Id.Length > 8 ? Id[..8] : Id;
@@ -83,7 +85,8 @@ public sealed class TunnelProfile
             Pmtu = Pmtu,
             Reorder = Reorder,
             KeepaliveSeconds = KeepaliveSeconds,
-            HopSeconds = HopSeconds
+            HopSeconds = HopSeconds,
+            AutoSystemProxy = AutoSystemProxy
         };
     }
 

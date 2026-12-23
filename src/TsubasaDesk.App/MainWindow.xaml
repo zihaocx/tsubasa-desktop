@@ -151,7 +151,7 @@
                                            Foreground="#7E94B0" TextWrapping="Wrap" LineHeight="18" Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="Tsubasa Desk 0.1.0  ·  本地代理模式" FontSize="10" Foreground="#49607D" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                        <TextBlock Text="Tsubasa Desk 0.2.0  ·  智能代理模式" FontSize="10" Foreground="#49607D" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -194,6 +194,12 @@
                         <TextBlock Text="节点详情" FontSize="13" Foreground="#7F94B1"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0">
+                        <Button Style="{StaticResource GhostButton}" Click="Logs_Click" Padding="10,7" Margin="0,0,9,0" ToolTip="查看运行与连接诊断日志" AutomationProperties.Name="运行日志">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7C3;" FontSize="12" Foreground="#82CDE8" Margin="0,0,6,0"/>
+                                <TextBlock Text="运行日志" FontSize="12" FontWeight="SemiBold" Foreground="#B7CCE4"/>
+                            </StackPanel>
+                        </Button>
                         <Border Background="#101D31" BorderBrush="#233957" BorderThickness="1" CornerRadius="14" Padding="11,6" Margin="0,0,17,0">
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Width="7" Height="7" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
@@ -446,13 +452,20 @@
                                             </Border>
                                             <TextBlock Text="连接配置" FontSize="15" FontWeight="SemiBold" Foreground="#E9F2FC" Margin="9,4,0,0"/>
                                         </StackPanel>
-                                        <Button HorizontalAlignment="Right" Style="{StaticResource GhostButton}" Click="Edit_Click" IsEnabled="{Binding CanModify}" AutomationProperties.Name="编辑配置"
-                                                Padding="10,5" FontSize="12" Foreground="#7BDDD0" ToolTip="编辑当前节点">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="11" Margin="0,0,6,0"/>
-                                                <TextBlock Text="编辑配置" FontSize="12" FontWeight="SemiBold"/>
-                                            </StackPanel>
-                                        </Button>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <TextBlock Text="自动系统代理" FontSize="11" Foreground="#90A8C4" VerticalAlignment="Center" Margin="0,0,7,0"
+                                                       ToolTip="连接成功后自动接管 Windows 系统代理，断开时恢复原设置"/>
+                                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AutoSystemProxyEnabled, Mode=TwoWay}" IsEnabled="{Binding CanModify}"
+                                                      VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="连接成功后自动接管 Windows 系统代理，断开时恢复原设置"
+                                                      AutomationProperties.Name="自动接管 Windows 系统代理"/>
+                                            <Button Style="{StaticResource GhostButton}" Click="Edit_Click" IsEnabled="{Binding CanModify}" AutomationProperties.Name="编辑配置"
+                                                    Padding="10,5" FontSize="12" Foreground="#7BDDD0" ToolTip="编辑当前节点">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE70F;" FontSize="11" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="编辑配置" FontSize="12" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
 
                                     <Border Height="1" Background="#1D2D46" Margin="0,14,0,13"/>
@@ -550,6 +563,9 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="本地代理" FontSize="12" FontWeight="SemiBold" Foreground="#CDE2F4"/>
                                                 <TextBlock Text="{Binding ProxyText}" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold" Foreground="#62E3CE" Margin="8,0,0,0"/>
+                                                <Border Width="1" Height="10" Background="#2A405E" Margin="9,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="系统代理" FontSize="11" Foreground="#8CA5C3"/>
+                                                <TextBlock Text="{Binding SystemProxyRuleText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding SystemProxyRuleBrush}" Margin="5,0,0,0"/>
                                             </StackPanel>
                                             <TextBlock Text="{Binding ProxyHint}" FontSize="10.5" Foreground="#748EAA" TextWrapping="Wrap" LineHeight="17" Margin="0,5,0,0"/>
                                         </StackPanel>

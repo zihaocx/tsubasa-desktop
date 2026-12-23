@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _vm;
     private readonly DispatcherTimer _toastTimer;
     private bool _closeAfterShutdown;
+    private LogsWindow? _logsWindow;
 
     public MainWindow(string? initialLink = null)
     {
@@ -95,6 +96,19 @@ public partial class MainWindow : Window
     }
 
     private void CopyLink_Click(object sender, RoutedEventArgs e) => _vm.CopySelectedLink();
+
+    private void Logs_Click(object sender, RoutedEventArgs e)
+    {
+        if (_logsWindow is not null)
+        {
+            if (_logsWindow.WindowState == WindowState.Minimized) _logsWindow.WindowState = WindowState.Normal;
+            _logsWindow.Activate();
+            return;
+        }
+        _logsWindow = new LogsWindow(_vm.Log) { Owner = this };
+        _logsWindow.Closed += (_, _) => _logsWindow = null;
+        _logsWindow.Show();
+    }
 
     private async void ToggleConnection_Click(object sender, RoutedEventArgs e) => await _vm.ToggleConnectionAsync();
 
