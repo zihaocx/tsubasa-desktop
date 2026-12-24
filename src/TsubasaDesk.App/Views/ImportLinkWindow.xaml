@@ -38,7 +38,7 @@
                 <TextBox x:Name="LinkInput" Style="{StaticResource MultilineInput}" Height="142" Padding="14,13" AutomationProperties.Name="Tsubasa 分享链接"
                          TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Hidden"
                          SpellCheck.IsEnabled="False" TextChanged="LinkInput_TextChanged" FontFamily="{StaticResource MonoFont}" FontSize="12"/>
-                <TextBlock x:Name="Placeholder" Text="在此粘贴 tsubasa://import/v1/… 分享链接&#x0a;可以直接粘贴由聊天软件复制的一整条链接。" FontSize="12.5" Foreground="{DynamicResource T_58708D}"
+                <TextBlock x:Name="Placeholder" Text="在此粘贴 tsubasa://… 节点或 import/v1 分享链接&#x0a;支持官方 password@host:port?look=…#名称 格式。" FontSize="12.5" Foreground="{DynamicResource T_58708D}"
                            IsHitTestVisible="False" Margin="15,13,15,0" LineHeight="21"/>
             </Grid>
             <Grid Margin="1,9,0,0">
@@ -48,7 +48,7 @@
                         <TextBlock Text="从剪贴板粘贴" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_83DCCF}" Margin="7,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <TextBlock Text="链接采用 Base64 编码，并非加密" FontSize="11" Foreground="{DynamicResource T_607894}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Text="链接含访问凭据，请勿公开转发" FontSize="11" Foreground="{DynamicResource T_607894}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
             </Grid>
 
             <!-- Validation / preview -->

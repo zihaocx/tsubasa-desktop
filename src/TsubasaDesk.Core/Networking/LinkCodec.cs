@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -10,9 +12,11 @@ namespace TsubasaDesk.Core.Networking;
 public sealed class LinkFormatException(string message) : Exception(message);
 
 /// <summary>
-/// Decodes the share links produced by zihaocx/tsubasa-android
-/// (<c>tsubasa://import/v1/&lt;base64url(JSON)&gt;</c>) and encodes the same
-/// canonical format for backups.
+/// Decodes both share-link formats: the official Yamabiko links
+/// (<c>tsubasa://password@host:port?look=…&amp;sni=…#name</c>) and the
+/// zihaocx/tsubasa-android <c>tsubasa://import/v1/&lt;base64url(JSON)&gt;</c>
+/// payload. Encode keeps emitting the private backup payload so the desktop
+/// client's additional FEC, MTU and routing settings survive a round trip.
 /// </summary>
 public static class LinkCodec
 {
@@ -34,6 +38,19 @@ public static class LinkCodec
     {
         if (string.IsNullOrWhiteSpace(rawLink)) throw new LinkFormatException("请先粘贴一条 Tsubasa 分享链接。");
 
+        var trimmed = rawLink.Trim();
+        if (trimmed.StartsWith("tsubasa://", StringComparison.OrdinalIgnoreCase) && !LooksLikeLegacyShare(trimmed))
+        {
+            // Chat clients may hard-wrap an official link at display width.
+            // Percent escapes, not literal whitespace, encode spaces in its fields.
+            var unwrapped = new string(trimmed.Where(c => !char.IsWhiteSpace(c)).ToArray());
+            return DecodeOfficial(unwrapped);
+        }
+        return DecodeLegacy(rawLink);
+    }
+
+    private static TunnelProfile DecodeLegacy(string rawLink)
+    {
         // Links are often wrapped by chat clients; whitespace is never payload.
         var compact = new string(rawLink.Where(c => !char.IsWhiteSpace(c)).ToArray());
         var payload = ExtractPayload(compact);
@@ -105,8 +122,23 @@ public static class LinkCodec
                     errors.Add($"服务器地址「{s}」的端口必须在 1–65535 之间。");
             }
         }
-        if (!string.Equals(p.Transport, "udp", StringComparison.OrdinalIgnoreCase))
-            errors.Add($"当前版本仅支持 UDP 传输，链接中为「{p.Transport}」。");
+        var transport = p.Transport?.Trim().ToLowerInvariant() ?? "";
+        if (transport is not ("udp" or "tcp"))
+            errors.Add($"当前版本仅支持 UDP 或 TCP 传输，链接中为「{p.Transport}」。");
+        var look = p.Look?.Trim().ToLowerInvariant() ?? "";
+        if (look is not ("" or "quic" or "tls"))
+            errors.Add($"流量伪装类型仅支持 quic 或 tls，链接中为「{p.Look}」。");
+        var sni = p.Sni?.Trim() ?? "";
+        if (sni.Length > 253 || sni.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+            errors.Add("SNI 服务器名称格式不正确。");
+        if (look.Length > 0)
+        {
+            if (sni.Length == 0) errors.Add($"使用 {look.ToUpperInvariant()} 流量伪装时必须提供服务器名称（sni）。");
+            var expectedTransport = look == "quic" ? "udp" : look == "tls" ? "tcp" : "";
+            if (expectedTransport.Length > 0 && transport != expectedTransport)
+                errors.Add($"look={look} 只能搭配 {expectedTransport} 传输。");
+            if (p.Obfs) errors.Add("流量伪装与 TLS 混淆不能同时启用，请使用节点链接提供的配置。");
+        }
         if (p.FecGen is < 0 or > 255) errors.Add("FEC 分组大小必须在 0–255 之间。");
         if (p.FecMin < 0 || p.FecMin > p.FecGen) errors.Add("FEC 最小冗余不能小于 0 或大于分组大小。");
         if (double.IsNaN(p.FecTarget) || double.IsInfinity(p.FecTarget) || p.FecTarget < 0 || p.FecTarget >= 1)
@@ -181,6 +213,8 @@ public static class LinkCodec
             Obfs = OptBool(r, "obfs", false),
             ObfsPrefix = OptString(r, "obfsPrefix", "none"),
             Transport = OptString(r, "transport", "udp"),
+            Look = OptString(r, "look", ""),
+            Sni = OptString(r, "sni", ""),
             WireMtu = OptInt(r, "wireMtu", 1452),
             TunMtu = OptInt(r, "tunMtu", 1380),
             TunAddr = OptString(r, "tunAddr", "10.9.0.2/24"),
@@ -249,5 +283,176 @@ public static class LinkCodec
         if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d)) return d;
         if (v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var s)) return s;
         return fallback;
+    }
+
+    private static bool LooksLikeLegacyShare(string trimmed)
+    {
+        var compact = new string(trimmed.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        try
+        {
+            if (!Uri.TryCreate(compact, UriKind.Absolute, out var uri))
+                return compact.StartsWith("tsubasa://import", StringComparison.OrdinalIgnoreCase);
+            // Official links carry the access password as URI userinfo. The
+            // private share format never does, even though its old "?data="
+            // form may use a non-import hostname.
+            if (!string.IsNullOrEmpty(uri.UserInfo)) return false;
+            if (uri.Host.Equals("import", StringComparison.OrdinalIgnoreCase)) return true;
+            if (!string.IsNullOrEmpty(uri.Query))
+            {
+                foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var eq = pair.IndexOf('=');
+                    var key = eq < 0 ? pair : pair[..eq];
+                    if (key is "d" or "data") return true;
+                }
+            }
+            return false;
+        }
+        catch (UriFormatException)
+        {
+            return compact.StartsWith("tsubasa://import", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// Imports the official Yamabiko/server link, for example
+    /// <c>tsubasa://p%40ss@host:443?ip=10.9.0.2%2F24&amp;look=quic&amp;sni=www.example.org#Name</c>.
+    /// Transport, obfuscation, camouflage and client address are mapped to the
+    /// legacy single-exit fields supported by our bundled engine's SOCKS mode.
+    /// </summary>
+    private static TunnelProfile DecodeOfficial(string raw)
+    {
+        try
+        {
+            // System.Uri tolerates and canonicalizes a stray percent sign
+            // (for example "%ZZ" becomes "%25ZZ"). The official Go generator
+            // never emits that; validate the original wire text so a mangled
+            // credential or server name is reported instead of silently used.
+            for (var i = 0; i < raw.Length; i++)
+            {
+                if (raw[i] != '%') continue;
+                if (i + 2 >= raw.Length || !Uri.IsHexDigit(raw[i + 1]) || !Uri.IsHexDigit(raw[i + 2]))
+                    throw new UriFormatException("Invalid percent escape.");
+                i += 2;
+            }
+            if (!Uri.TryCreate(raw, UriKind.Absolute, out var uri) || !uri.Scheme.Equals("tsubasa", StringComparison.OrdinalIgnoreCase))
+                throw new LinkFormatException("官方节点链接格式不正确，应形如 tsubasa://密码@服务器:端口?参数#名称。");
+            if (string.IsNullOrEmpty(uri.Host))
+                throw new LinkFormatException("官方节点链接缺少服务器地址，应为 host:port（IPv6 使用 [地址]:端口）。");
+            if (uri.Port is < 1 or > 65535)
+                throw new LinkFormatException("官方节点链接的服务器地址必须明确写出端口（1–65535）。");
+
+            var server = uri.GetComponents(UriComponents.HostAndPort, UriFormat.UriEscaped);
+            if (string.IsNullOrWhiteSpace(server) || !server.Contains(':'))
+                throw new LinkFormatException("官方节点链接缺少服务器端口，应为 host:port。");
+
+            var password = PercentDecode(uri.UserInfo, plusAsSpace: false);
+            var fragment = uri.Fragment.Length > 1 ? uri.Fragment[1..] : "";
+            var name = PercentDecode(fragment, plusAsSpace: false);
+            if (string.IsNullOrWhiteSpace(name)) name = server;
+
+            var query = ParseQuery(uri.Query);
+            var transport = QueryValue(query, "transport").ToLowerInvariant();
+            if (transport.Length == 0) transport = "udp";
+            if (transport is not ("udp" or "tcp"))
+            {
+                if (transport is "faketcp" or "faketcp-auto")
+                    throw new LinkFormatException($"该节点使用 {transport} 传输，需要 WinDivert 驱动，当前 Windows 客户端暂不支持。");
+                throw new LinkFormatException($"官方节点链接的 transport 参数无效：「{transport}」。");
+            }
+
+            var obfs = QueryValue(query, "obfs").ToLowerInvariant();
+            if (obfs is not ("" or "none" or "tls"))
+                throw new LinkFormatException($"官方节点链接的 obfs 参数无效：「{obfs}」，仅支持 tls 或 none。");
+
+            var look = QueryValue(query, "look").ToLowerInvariant();
+            if (look is not ("" or "quic" or "tls"))
+                throw new LinkFormatException($"官方节点链接的 look 参数无效：「{look}」，仅支持 quic 或 tls。");
+
+            var via = QueryValue(query, "via");
+            if (via.Length > 0)
+                throw new LinkFormatException("该节点使用中继链（via），当前版本暂不支持这种官方节点。");
+
+            var profile = new TunnelProfile
+            {
+                Name = name,
+                Servers = [server],
+                Password = password,
+                Transport = transport,
+                Obfs = obfs == "tls",
+                ObfsPrefix = obfs == "tls" ? "tls" : "none",
+                Look = look,
+                Sni = QueryValue(query, "sni").Trim()
+            };
+
+            var address = QueryValue(query, "ip").Trim();
+            if (address.Length > 0) profile.TunAddr = ParseOfficialTunnelAddress(address);
+
+            var errors = Validate(profile);
+            if (errors.Count > 0) throw new LinkFormatException(errors[0]);
+            return profile;
+        }
+        catch (UriFormatException)
+        {
+            throw new LinkFormatException("官方节点链接中的转义或地址格式不正确。");
+        }
+    }
+
+    private static Dictionary<string, string> ParseQuery(string rawQuery)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in rawQuery.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=');
+            var rawKey = eq < 0 ? pair : pair[..eq];
+            var rawValue = eq < 0 ? "" : pair[(eq + 1)..];
+            var key = PercentDecode(rawKey, plusAsSpace: true);
+            // Go's url.Values.Get returns the first value for a repeated key.
+            if (!values.ContainsKey(key)) values[key] = PercentDecode(rawValue, plusAsSpace: true);
+        }
+        return values;
+    }
+
+    private static string QueryValue(Dictionary<string, string> query, string key) =>
+        query.TryGetValue(key, out var value) ? value : "";
+
+    private static string PercentDecode(string input, bool plusAsSpace)
+    {
+        var wire = plusAsSpace ? input.Replace('+', ' ') : input;
+        for (var i = 0; i < wire.Length; i++)
+        {
+            if (wire[i] != '%') continue;
+            if (i + 2 >= wire.Length || !Uri.IsHexDigit(wire[i + 1]) || !Uri.IsHexDigit(wire[i + 2]))
+                throw new UriFormatException("Incomplete percent escape.");
+            i += 2;
+        }
+        return Uri.UnescapeDataString(wire);
+    }
+
+    private static string ParseOfficialTunnelAddress(string raw)
+    {
+        // Official peers may advertise IPv4 and IPv6 as a comma-separated
+        // list. This client's local SOCKS stack uses the IPv4 inner address.
+        var parts = raw.Split(',', StringSplitOptions.TrimEntries);
+        var ipv4 = parts.FirstOrDefault(p => !p.Contains(':'));
+        if (ipv4 is null)
+            throw new LinkFormatException("该官方节点未提供可用的 IPv4 隧道地址，当前版本暂不支持纯 IPv6 内网地址。");
+        var slash = ipv4.IndexOf('/');
+        if (slash <= 0 || slash != ipv4.LastIndexOf('/') ||
+            !IPAddress.TryParse(ipv4[..slash], out var address) || address.AddressFamily != AddressFamily.InterNetwork ||
+            !int.TryParse(ipv4[(slash + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var bits) || bits is < 1 or > 32)
+            throw new LinkFormatException($"官方节点链接的 ip 参数不是有效的 IPv4 CIDR：「{raw}」。");
+
+        var octets = address.GetAddressBytes();
+        var value = ((uint)octets[0] << 24) | ((uint)octets[1] << 16) | ((uint)octets[2] << 8) | octets[3];
+        var mask = bits == 32 ? uint.MaxValue : uint.MaxValue << (32 - bits);
+        var network = value & mask;
+        if (value == 0 || value == uint.MaxValue || (address.GetAddressBytes()[0] & 0xF0) == 0xE0)
+            throw new LinkFormatException($"官方节点链接的 ip 参数不是可用的隧道主机地址：「{raw}」。");
+        if (bits <= 30 && (value == network || value == (network | ~mask)))
+            throw new LinkFormatException($"官方节点链接的 ip 参数是网络或广播地址，当前版本无法自动分配多客户端地址：「{raw}」。");
+
+        // Keep the dotted IPv4 host and prefix length from the official link.
+        return $"{ipv4[..slash]}/{bits}";
     }
 }

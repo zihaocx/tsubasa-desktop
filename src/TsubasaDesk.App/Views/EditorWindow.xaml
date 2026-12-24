@@ -41,7 +41,7 @@
                              PreviewKeyDown="Servers_PreviewKeyDown" ToolTip="每行一个 host:port；支持多个出口，按 Ctrl+Enter 保存"/>
                     <Grid Margin="2,6,0,0">
                         <TextBlock Text="格式 host:port，每行一个；有多个出口时第一行为当前出口。" FontSize="11" Foreground="{DynamicResource T_7189A5}"/>
-                        <TextBlock Text="UDP / Yamabiko" FontSize="10.5" Foreground="{DynamicResource T_6EDDD0}" HorizontalAlignment="Right" Background="{DynamicResource T_183741}" Padding="8,2" />
+                        <TextBlock x:Name="TransportBadgeText" Text="UDP / Yamabiko" FontSize="10.5" Foreground="{DynamicResource T_6EDDD0}" HorizontalAlignment="Right" Background="{DynamicResource T_183741}" Padding="8,2" />
                     </Grid>
 
                     <TextBlock Text="访问密码" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_C9DAED}" Margin="1,18,0,8"/>
@@ -72,7 +72,7 @@
                                     <Grid>
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="TLS 混淆" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_D9E8F7}"/>
-                                            <TextBlock Text="为 UDP 流量添加 TLS 样式前缀" FontSize="10.5" Foreground="{DynamicResource T_7189A5}" Margin="0,3,0,0"/>
+                                            <TextBlock x:Name="ObfsHintText" Text="为 UDP 流量添加 TLS 样式前缀" FontSize="10.5" Foreground="{DynamicResource T_7189A5}" Margin="0,3,0,0"/>
                                         </StackPanel>
                                         <CheckBox x:Name="ObfsToggle" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="TLS 混淆"/>
                                     </Grid>

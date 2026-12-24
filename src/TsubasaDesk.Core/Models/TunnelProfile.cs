@@ -21,6 +21,10 @@ public sealed class TunnelProfile
     public bool Obfs { get; set; }
     public string ObfsPrefix { get; set; } = "none";
     public string Transport { get; set; } = "udp";
+    /// <summary>Official-node browser handshake camouflage: "", "quic" (UDP), or "tls" (TCP).</summary>
+    public string Look { get; set; } = "";
+    /// <summary>Server name carried by an official node's sni= parameter.</summary>
+    public string Sni { get; set; } = "";
     public int WireMtu { get; set; } = 1452;
     public int TunMtu { get; set; } = 1380;
     public string TunAddr { get; set; } = "10.9.0.2/24";
@@ -40,19 +44,21 @@ public sealed class TunnelProfile
     [JsonIgnore] public string Endpoint => Servers.Count > 0 ? Servers[0] : "未配置地址";
     [JsonIgnore] public string IdShort => Id.Length > 8 ? Id[..8] : Id;
     [JsonIgnore] public string FecBadge => Fec ? $"FEC · {Paths} 路" : "无纠错";
-    [JsonIgnore] public string TransportBadge => Transport.ToUpperInvariant();
-    [JsonIgnore] public string ObfsBadge => Obfs ? "TLS 混淆" : "";
+    [JsonIgnore] public bool HasLook => !string.IsNullOrWhiteSpace(Look);
+    [JsonIgnore] public string TransportBadge => HasLook ? $"{Transport.ToUpperInvariant()} · {Look.ToUpperInvariant()}" : Transport.ToUpperInvariant();
+    [JsonIgnore] public string ObfsBadge => Obfs ? "TLS 混淆" : HasLook ? $"{Look.ToUpperInvariant()} 伪装" : "";
+    [JsonIgnore] public string ProtectionLabel => HasLook ? "流量伪装" : "TLS 混淆";
     [JsonIgnore] public List<string> Badges
     {
         get
         {
             var badges = new List<string> { FecBadge, TransportBadge };
-            if (Obfs) badges.Add(ObfsBadge);
+            if (Obfs || HasLook) badges.Add(ObfsBadge);
             return badges;
         }
     }
     [JsonIgnore] public string FecStateText => Fec ? "已开启" : "已关闭";
-    [JsonIgnore] public string ObfsStateText => Obfs ? "已开启 · TLS" : "已关闭";
+    [JsonIgnore] public string ObfsStateText => Obfs ? "已开启 · TLS" : HasLook ? $"已开启 · {Look.ToUpperInvariant()}" : "已关闭";
     [JsonIgnore] public string ServerCountText => Servers.Count > 1 ? $"{Servers.Count} 个出口" : "单出口";
     [JsonIgnore] public string PathsText => $"{Paths} 路";
     [JsonIgnore] public string FecDetailText => Fec ? $"Gen {FecGen} · {Paths} 路" : "未启用";
@@ -77,6 +83,8 @@ public sealed class TunnelProfile
             Obfs = Obfs,
             ObfsPrefix = ObfsPrefix,
             Transport = Transport,
+            Look = Look,
+            Sni = Sni,
             WireMtu = WireMtu,
             TunMtu = TunMtu,
             TunAddr = TunAddr,

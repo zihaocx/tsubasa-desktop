@@ -42,6 +42,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public string DataDirectory { get; }
     public AppLog Log { get; }
     public EngineUpdateService EngineUpdates { get; }
+    public string AppVersionText { get; }
     public bool AutoSystemProxyEnabled
     {
         get => SelectedProfile?.AutoSystemProxy ?? true;
@@ -100,6 +101,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
         ThemeManager.ThemeChanged += OnThemeChanged;
         var appVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+        AppVersionText = $"Tsubasa Desk {appVersion}  ·  智能分流代理";
         Log.Info($"Tsubasa Desk {appVersion} 启动；数据目录：{DataDirectory}");
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
@@ -605,7 +607,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         }
     }
     public string VersionText => string.IsNullOrEmpty(_snapshot.ControlVersion) ? "核心待命" : $"核心 v{_snapshot.ControlVersion}";
-    public string TunnelSummary => SelectedProfile is null ? "" : $"{SelectedProfile.Transport.ToUpperInvariant()} · {SelectedProfile.FecStateText} FEC · {SelectedProfile.ObfsStateText} TLS";
+    public string TunnelSummary
+    {
+        get
+        {
+            if (SelectedProfile is not { } p) return "";
+            var protection = p.HasLook
+                ? p.ObfsStateText
+                : p.Obfs ? "TLS 混淆已开启" : "TLS 混淆已关闭";
+            return $"{p.TransportBadge} · {p.FecStateText} FEC · {protection}";
+        }
+    }
 
     private static string HumanBytes(long bytes)
     {

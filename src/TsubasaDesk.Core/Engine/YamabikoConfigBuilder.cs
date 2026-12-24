@@ -27,7 +27,9 @@ public static class YamabikoConfigBuilder
         }
         sb.AppendLine("]");
         sb.Append("active = \"").Append(aliases[0]).AppendLine("\"");
-        sb.Append("transport = \"udp\"").AppendLine();
+        var transport = p.Transport?.Trim().ToLowerInvariant() == "tcp" ? "tcp" : "udp";
+        sb.Append("transport = \"").Append(transport).AppendLine("\"");
+        sb.Append("tun-addr = \"").Append(Escape((p.TunAddr ?? "").Trim())).AppendLine("\"");
         sb.Append("paths = ").Append(p.Paths.ToString(ci)).AppendLine();
         sb.Append("tun-mtu = ").Append(p.TunMtu.ToString(ci)).AppendLine();
         sb.Append("mtu = ").Append(p.WireMtu.ToString(ci)).AppendLine();
@@ -38,6 +40,20 @@ public static class YamabikoConfigBuilder
         sb.Append("reorder = ").AppendLine(p.Reorder ? "true" : "false");
         sb.Append("socks-listen = \"127.0.0.1:").Append(socksPort.ToString(ci)).AppendLine("\"");
         sb.Append("control = \"127.0.0.1:").Append(controlPort.ToString(ci)).AppendLine("\"");
+
+        // Official links select either a QUIC look on UDP or a TLS look on
+        // TCP. The look takes the obfuscation's place. A normal TCP node may
+        // instead carry a real TLS stream with tcp-sni and no look.
+        var look = p.Look.Trim().ToLowerInvariant();
+        if (look.Length > 0)
+        {
+            sb.Append("look = \"").Append(look).AppendLine("\"");
+            sb.Append("look-name = \"").Append(Escape(p.Sni.Trim())).AppendLine("\"");
+        }
+        else if (transport == "tcp" && !string.IsNullOrWhiteSpace(p.Sni))
+        {
+            sb.Append("tcp-sni = \"").Append(Escape(p.Sni.Trim())).AppendLine("\"");
+        }
         sb.AppendLine();
         sb.AppendLine("[fec]");
         sb.Append("enabled = ").AppendLine(p.Fec ? "true" : "false");
@@ -47,11 +63,12 @@ public static class YamabikoConfigBuilder
         sb.Append("harq = ").AppendLine(p.Harq ? "true" : "false");
         sb.AppendLine();
         sb.AppendLine("[obfs]");
-        sb.Append("enabled = ").AppendLine(p.Obfs ? "true" : "false");
+        var useObfs = p.Obfs && look.Length == 0;
+        sb.Append("enabled = ").AppendLine(useObfs ? "true" : "false");
         // Keep the prefix selected by the profile. Raw Yamabiko configurations
         // may deliberately use obfuscation with prefix "none"; forcing TLS
         // there makes the server silently discard the handshake.
-        var prefix = p.Obfs && p.ObfsPrefix == "tls" ? "tls" : "none";
+        var prefix = useObfs && p.ObfsPrefix == "tls" ? "tls" : "none";
         sb.Append("prefix = \"").Append(prefix).AppendLine("\"");
         sb.AppendLine();
         sb.AppendLine("[route]");

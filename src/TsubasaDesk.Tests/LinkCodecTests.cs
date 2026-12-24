@@ -29,6 +29,8 @@ public sealed class LinkCodecTests
         Assert.Equal(original.Obfs, decoded.Obfs);
         Assert.Equal(original.ObfsPrefix, decoded.ObfsPrefix);
         Assert.Equal(original.Transport, decoded.Transport);
+        Assert.Equal(original.Look, decoded.Look);
+        Assert.Equal(original.Sni, decoded.Sni);
         Assert.Equal(original.WireMtu, decoded.WireMtu);
         Assert.Equal(original.TunMtu, decoded.TunMtu);
         Assert.Equal(original.TunAddr, decoded.TunAddr);
@@ -49,6 +51,126 @@ public sealed class LinkCodecTests
         var wrapped = "  " + link[..35] + "\r\n\t" + link[35..89] + "\n " + link[89..] + "\r\n";
 
         Assert.Equal(TestProfiles.Valid().Password, LinkCodec.Decode(wrapped).Password);
+    }
+
+    [Fact]
+    public void Private_payload_round_trips_tcp_look_and_sni()
+    {
+        var original = TestProfiles.Valid();
+        original.Transport = "tcp";
+        original.Obfs = false;
+        original.ObfsPrefix = "none";
+        original.Look = "tls";
+        original.Sni = "www.example.org";
+
+        var decoded = LinkCodec.Decode(LinkCodec.Encode(original));
+
+        Assert.Equal("tcp", decoded.Transport);
+        Assert.Equal("tls", decoded.Look);
+        Assert.Equal("www.example.org", decoded.Sni);
+        Assert.False(decoded.Obfs);
+        Assert.Equal("none", decoded.ObfsPrefix);
+        Assert.Equal("TCP · TLS", decoded.TransportBadge);
+        Assert.Contains("TLS 伪装", decoded.Badges);
+    }
+
+    [Fact]
+    public void Official_quic_link_maps_camouflage_and_client_address()
+    {
+        var profile = LinkCodec.Decode(
+            "tsubasa://p%40ss%20w%2Fsym@203.0.113.10:443?ip=10.9.0.2%2F24&look=quic&sni=www.example.org#TK%20%C2%B7%20QUIC");
+
+        Assert.Equal("TK · QUIC", profile.Name);
+        Assert.Equal(["203.0.113.10:443"], profile.Servers);
+        Assert.Equal("p@ss w/sym", profile.Password);
+        Assert.Equal("udp", profile.Transport);
+        Assert.Equal("quic", profile.Look);
+        Assert.Equal("www.example.org", profile.Sni);
+        Assert.False(profile.Obfs);
+        Assert.Equal("none", profile.ObfsPrefix);
+        Assert.Equal("10.9.0.2/24", profile.TunAddr);
+        Assert.Equal("UDP · QUIC", profile.TransportBadge);
+        Assert.Contains("QUIC 伪装", profile.ObfsBadge);
+        Assert.Equal("流量伪装", profile.ProtectionLabel);
+        Assert.Equal("已开启 · QUIC", profile.ObfsStateText);
+        Assert.False(string.IsNullOrWhiteSpace(profile.Id));
+    }
+
+    [Fact]
+    public void Official_tcp_look_accepts_ipv6_endpoint_and_percent_decoded_password()
+    {
+        var profile = LinkCodec.Decode(
+            "tsubasa://s%3Ae%23c@[2001:db8::10]:8443?transport=tcp&look=tls&sni=cdn.example.org&ip=10.9.8.6%2F24#Edge+One");
+
+        Assert.Equal("Edge+One", profile.Name);
+        Assert.Equal(["[2001:db8::10]:8443"], profile.Servers);
+        Assert.Equal("s:e#c", profile.Password);
+        Assert.Equal("tcp", profile.Transport);
+        Assert.Equal("tls", profile.Look);
+        Assert.Equal("cdn.example.org", profile.Sni);
+        Assert.Equal("10.9.8.6/24", profile.TunAddr);
+        Assert.False(profile.Obfs);
+        Assert.Equal("流量伪装", profile.ProtectionLabel);
+        Assert.Equal("已开启 · TLS", profile.ObfsStateText);
+    }
+
+    [Fact]
+    public void Official_plain_tcp_with_sni_and_udp_obfuscation_keep_their_distinct_modes()
+    {
+        var tcp = LinkCodec.Decode("tsubasa://secret@example.net:443?transport=tcp&sni=stream.example.net#TCP");
+        var obfs = LinkCodec.Decode("tsubasa://secret@example.net:15300?obfs=tls&sni=www.example.org#Obfs");
+        var defaults = LinkCodec.Decode("tsubasa://secret@example.net:15300#Plain");
+
+        Assert.Equal("tcp", tcp.Transport);
+        Assert.Equal("", tcp.Look);
+        Assert.Equal("stream.example.net", tcp.Sni);
+        Assert.False(tcp.Obfs);
+        Assert.Equal("udp", obfs.Transport);
+        Assert.Equal("", obfs.Look);
+        Assert.True(obfs.Obfs);
+        Assert.Equal("tls", obfs.ObfsPrefix);
+        Assert.Equal("TLS 混淆", obfs.ProtectionLabel);
+        Assert.Equal("已开启 · TLS", obfs.ObfsStateText);
+        Assert.Equal("udp", defaults.Transport);
+        Assert.Equal("", defaults.Look);
+        Assert.Equal("", defaults.Sni);
+        Assert.Equal("10.9.0.2/24", defaults.TunAddr);
+    }
+
+    [Fact]
+    public void Official_wrapped_link_and_csv_ipv4_ipv6_address_list_import_cleanly()
+    {
+        var link = "tsubasa://secret@203.0.113.10:443?ip=10.9.0.2%2F24%2Cfd09%3A%3A2%2F64&look=quic&sni=www.example.org#Wrapped";
+        var wrapped = link[..30] + "\r\n" + link[30..70] + "\n " + link[70..];
+
+        var profile = LinkCodec.Decode(wrapped);
+
+        Assert.Equal("Wrapped", profile.Name);
+        Assert.Equal("10.9.0.2/24", profile.TunAddr);
+        Assert.Equal("quic", profile.Look);
+    }
+
+    [Theory]
+    [InlineData("tsubasa://pw@203.0.113.10:443?transport=faketcp&look=tls&sni=www.example.org#X", "WinDivert")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?transport=faketcp-auto&look=quic&sni=www.example.org#X", "WinDivert")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?look=quic&sni=www.example.org&via=relay.example:443#X", "中继")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?transport=tcp&look=quic&sni=www.example.org#X", "只能搭配")]
+    [InlineData("tsubasa://pw@203.0.113.10:15300?look=quic&obfs=tls&sni=www.example.org#X", "不能同时启用")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?look=quic#X", "必须提供服务器名称")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?look=ftp&sni=www.example.org#X", "look")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?transport=ftp#X", "transport")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?obfs=http#X", "obfs")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?ip=10.9.0.0%2F24&look=quic&sni=www.example.org#X", "网络或广播")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?ip=10.9.0.255%2F24&look=quic&sni=www.example.org#X", "网络或广播")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?ip=fd09%3A%3A2%2F64&look=quic&sni=www.example.org#X", "IPv6")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?ip=not-a-cidr&look=quic&sni=www.example.org#X", "IPv4 CIDR")]
+    [InlineData("tsubasa://pw@203.0.113.10:443?look=quic&sni=bad%ZZ#X", "转义")]
+    [InlineData("tsubasa://pw@203.0.113.10?look=quic&sni=www.example.org#X", "端口")]
+    public void Official_link_rejects_unsupported_or_invalid_settings_with_actionable_errors(string link, string expected)
+    {
+        var error = Assert.Throws<LinkFormatException>(() => LinkCodec.Decode(link));
+
+        Assert.Contains(expected, error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -207,7 +329,7 @@ public sealed class LinkCodecTests
         profile.Name = " ";
         profile.Password = "";
         profile.Servers = ["example.com", "host:0", "host:65536", "host:abc"];
-        profile.Transport = "tcp";
+        profile.Transport = "faketcp";
         profile.FecGen = 256;
         profile.FecMin = 3;
         profile.FecTarget = 1;

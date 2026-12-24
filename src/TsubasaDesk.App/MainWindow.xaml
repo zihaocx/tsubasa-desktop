@@ -142,7 +142,7 @@
                                            Foreground="{DynamicResource T_7E94B0}" TextWrapping="Wrap" LineHeight="18" Margin="0,9,0,0"/>
                             </StackPanel>
                         </Border>
-                    <TextBlock Text="Tsubasa Desk 0.5.0  ·  智能分流代理" FontSize="10" Foreground="{DynamicResource T_49607D}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                    <TextBlock Text="{Binding AppVersionText}" FontSize="10" Foreground="{DynamicResource T_49607D}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -237,7 +237,7 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,28,0,0">
                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="12" Foreground="{DynamicResource T_68CDBD}"/>
-                            <TextBlock Text="支持 tsubasa://import/v1/ 分享链接 · 凭据以 DPAPI 加密保存在本机" FontSize="12" Foreground="{DynamicResource T_68809D}" Margin="7,0,0,0"/>
+                            <TextBlock Text="支持官方 tsubasa:// 节点链接与 import/v1 分享 · 凭据以 DPAPI 加密保存在本机" FontSize="12" Foreground="{DynamicResource T_68809D}" Margin="7,0,0,0"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -461,7 +461,7 @@
                                             <TextBlock Text="{Binding SelectedProfile.FecStateText}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Margin="30,0,0,0">
-                                            <TextBlock Text="TLS 混淆" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
+                                            <TextBlock Text="{Binding SelectedProfile.ProtectionLabel}" FontSize="11" Foreground="{DynamicResource T_7088A5}"/>
                                             <TextBlock Text="{Binding SelectedProfile.ObfsStateText}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource T_E7F0FA}" Margin="0,6,0,0"/>
                                         </StackPanel>
                                     </Grid>

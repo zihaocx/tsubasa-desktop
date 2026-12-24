@@ -35,7 +35,17 @@ public partial class EditorWindow : Window
         ServersInput.Text = string.Join(Environment.NewLine, _profile.Servers);
         PasswordInput.Password = _profile.Password;
         FecToggle.IsChecked = _profile.Fec;
-        ObfsToggle.IsChecked = _profile.Obfs;
+        // Official QUIC/TLS camouflage takes the obfuscation's place. Keep
+        // imported transport, look, SNI and tunnel address intact when editing.
+        var camouflage = _profile.HasLook;
+        ObfsToggle.IsChecked = _profile.Obfs && !camouflage;
+        ObfsToggle.IsEnabled = !camouflage;
+        if (camouflage)
+        {
+            ObfsToggle.Opacity = 0.45;
+            ObfsHintText.Text = $"该节点使用 {_profile.Look.ToUpperInvariant()} 伪装，不能再叠加 TLS 混淆。";
+        }
+        TransportBadgeText.Text = $"{_profile.TransportBadge} / Yamabiko";
         HarqToggle.IsChecked = _profile.Harq;
         FecGenInput.Text = _profile.FecGen.ToString(CultureInfo.InvariantCulture);
         FecMinInput.Text = _profile.FecMin.ToString(CultureInfo.InvariantCulture);
@@ -108,13 +118,15 @@ public partial class EditorWindow : Window
         candidate.FecTarget = target;
         candidate.Paths = paths;
         candidate.Harq = HarqToggle.IsChecked == true;
-        candidate.Obfs = ObfsToggle.IsChecked == true;
+        candidate.Obfs = !candidate.HasLook && ObfsToggle.IsChecked == true;
         // This editor does not expose an obfuscation-prefix choice. Preserve a
         // server-provided prefix instead of silently switching it to TLS.
         candidate.ObfsPrefix = candidate.Obfs ? candidate.ObfsPrefix : "none";
         candidate.KeepaliveSeconds = keepalive;
         candidate.HopSeconds = hop;
-        candidate.Transport = "udp";
+        // Transport, camouflage (look / SNI) and tunnel address came from the
+        // imported share link. This editor does not expose them as text fields;
+        // preserve them instead of downgrading the node to plain UDP.
 
         var errors = LinkCodec.Validate(candidate);
         if (errors.Count > 0)

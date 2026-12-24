@@ -21,6 +21,7 @@ public sealed class YamabikoConfigBuilderTests
             exits = ["exit-1=edge.example:15300", "exit-2=[2001:db8::10]:15301"]
             active = "exit-1"
             transport = "udp"
+            tun-addr = "10.9.7.2/24"
             paths = 6
             tun-mtu = 1320
             mtu = 1400
@@ -81,6 +82,70 @@ public sealed class YamabikoConfigBuilderTests
         var config = Build(profile, 1080, 50000);
 
         Assert.Contains(expected + "\n", config);
+    }
+
+    [Fact]
+    public void Official_quic_look_uses_look_name_and_custom_tunnel_address()
+    {
+        var profile = TestProfiles.Valid();
+        profile.Transport = "udp";
+        profile.Look = "quic";
+        profile.Sni = "www.example.org";
+        profile.Obfs = false;
+        profile.ObfsPrefix = "none";
+        profile.TunAddr = "10.9.0.42/24";
+
+        var config = Build(profile, 1080, 50000);
+
+        Assert.Contains("transport = \"udp\"\n", config);
+        Assert.Contains("tun-addr = \"10.9.0.42/24\"\n", config);
+        Assert.Contains("look = \"quic\"\nlook-name = \"www.example.org\"\n", config);
+        Assert.DoesNotContain("tcp-sni", config);
+        Assert.Contains("[obfs]\nenabled = false\nprefix = \"none\"\n", config);
+    }
+
+    [Fact]
+    public void Official_tcp_look_and_plain_stream_tls_map_to_distinct_engine_keys()
+    {
+        var look = TestProfiles.Valid();
+        look.Transport = "tcp";
+        look.Look = "tls";
+        look.Sni = "www.example.org";
+        look.Obfs = false;
+        look.ObfsPrefix = "none";
+
+        var lookConfig = Build(look, 1080, 50000);
+        Assert.Contains("transport = \"tcp\"\n", lookConfig);
+        Assert.Contains("look = \"tls\"\nlook-name = \"www.example.org\"\n", lookConfig);
+        Assert.DoesNotContain("tcp-sni", lookConfig);
+        Assert.Contains("[obfs]\nenabled = false\n", lookConfig);
+
+        var stream = look.Clone();
+        stream.Look = "";
+        stream.Sni = "stream.example.org";
+        stream.Obfs = true;
+        stream.ObfsPrefix = "tls";
+        var streamConfig = Build(stream, 1080, 50000);
+        Assert.Contains("transport = \"tcp\"\n", streamConfig);
+        Assert.Contains("tcp-sni = \"stream.example.org\"\n", streamConfig);
+        Assert.DoesNotContain("look =", streamConfig);
+        Assert.DoesNotContain("look-name", streamConfig);
+        Assert.Contains("[obfs]\nenabled = true\nprefix = \"tls\"\n", streamConfig);
+    }
+
+    [Fact]
+    public void Look_defensively_disables_obfuscation_if_fields_conflict()
+    {
+        var profile = TestProfiles.Valid();
+        profile.Look = "tls";
+        profile.Sni = "www.example.org";
+        profile.Transport = "tcp";
+        profile.Obfs = true;
+
+        var config = Build(profile, 1080, 50000);
+
+        Assert.Contains("look = \"tls\"\nlook-name = \"www.example.org\"\n", config);
+        Assert.Contains("[obfs]\nenabled = false\nprefix = \"none\"\n", config);
     }
 
     [Fact]

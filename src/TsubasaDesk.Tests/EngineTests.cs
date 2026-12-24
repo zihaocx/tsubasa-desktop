@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using TsubasaDesk.Core.Engine;
+using TsubasaDesk.Core.Networking;
 
 namespace TsubasaDesk.Tests;
 
@@ -154,6 +155,38 @@ public sealed class EngineTests
     }
 
     [Fact]
+    public async Task Bundled_engine_accepts_a_generated_official_quic_look_configuration()
+    {
+        using var dir = new TemporaryDirectory("engine-official-quic");
+        var runtime = Path.Combine(dir.Path, "runtime");
+        await using var engine = new YamabikoEngine(BundledEngine, runtime);
+        var profile = LinkCodec.Decode(
+            "tsubasa://ephemeral-test-password@203.0.113.10:443?ip=10.9.0.42%2F24&look=quic&sni=www.example.org#Official%20QUIC");
+        // Keep the official mode fields, but never contact a real node in tests.
+        profile.Servers = ["127.0.0.1:9"];
+        profile.Calibrate = false;
+        profile.BypassMainland = false;
+        var configPath = Path.Combine(runtime, "yamabiko.toml");
+        try
+        {
+            await engine.StartAsync(profile);
+            var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
+            Assert.True(running.Phase == EnginePhase.Running, $"{running.Phase}: {running.Error}");
+            Assert.Equal("310.34", running.ControlVersion);
+            Assert.False(running.Secured);
+            var generated = await File.ReadAllTextAsync(configPath);
+            // The engine rewrites defaults and tunnel ports in place. Acceptance by
+            // the real binary is the contract here; exact serialization is covered
+            // by YamabikoConfigBuilderTests. The secret must still never hit disk.
+            Assert.DoesNotContain(profile.Password, generated);
+        }
+        finally
+        {
+            await engine.StopAsync();
+        }
+    }
+
+    [Fact]
     public async Task Missing_engine_binary_is_rejected_before_any_run_state_is_entered()
     {
         using var dir = new TemporaryDirectory("engine-missing");
@@ -172,7 +205,7 @@ public sealed class EngineTests
         using var dir = new TemporaryDirectory("engine-invalid");
         var engine = new YamabikoEngine(BundledEngine, Path.Combine(dir.Path, "runtime"));
         var invalid = TestProfiles.Valid();
-        invalid.Transport = "tcp";
+        invalid.Transport = "faketcp";
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.StartAsync(invalid));
         Assert.Contains("UDP", error.Message);
