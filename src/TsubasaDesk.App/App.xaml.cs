@@ -38,7 +38,14 @@ public partial class App : Application
         }
         var args = e.Args;
         var link = args.FirstOrDefault(a => a.StartsWith("tsubasa://", StringComparison.OrdinalIgnoreCase));
-        var window = new MainWindow(link, settingsStore, settings);
+        var startHidden = StartupRegistration.IsAutostartLaunch(args) && settings.AutoConnectOnStartup;
+        var window = new MainWindow(link, settingsStore, settings, startHidden);
+        if (startHidden)
+        {
+            // Avoid a window flash between Show() and Loaded when starting in the background.
+            window.Opacity = 0;
+            window.ShowInTaskbar = false;
+        }
         MainWindow = window;
         window.Show();
     }

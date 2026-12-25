@@ -53,6 +53,9 @@ public partial class SettingsWindow : Window
         }
         DarkThemeOption.IsChecked = _settings.Theme == AppTheme.Dark;
         LightThemeOption.IsChecked = _settings.Theme == AppTheme.Light;
+        AutoReconnectToggle.IsChecked = _settings.AutoReconnect;
+        AutoConnectToggle.IsEnabled = _settings.LaunchAtStartup;
+        AutoConnectToggle.IsChecked = _settings.LaunchAtStartup && _settings.AutoConnectOnStartup;
         MinimizeOption.IsChecked = _settings.CloseAction == CloseWindowAction.Minimize;
         ExitOption.IsChecked = _settings.CloseAction == CloseWindowAction.Exit;
         _ready = true;
@@ -417,10 +420,8 @@ public partial class SettingsWindow : Window
         if (TrySaveSettings()) ShowFeedback(theme == AppTheme.Light ? "已切换到浅色主题。" : "已切换到深色主题。");
     }
 
-    private void StartupToggle_Changed(object sender, RoutedEventArgs e)
+    private bool ApplyStartupRegistration(bool enabled, bool showError)
     {
-        if (!_ready) return;
-        var enabled = StartupToggle.IsChecked == true;
         var previous = _settings.LaunchAtStartup;
         try
         {
@@ -428,16 +429,85 @@ public partial class SettingsWindow : Window
             var actual = _startup.IsEnabled();
             if (actual != enabled) throw new InvalidOperationException("The startup registration did not persist.");
             _settings.LaunchAtStartup = actual;
-            if (TrySaveSettings()) ShowFeedback(actual ? "已开启开机自启动。" : "已关闭开机自启动。");
+            return true;
         }
         catch (Exception ex)
         {
             App.LogError("StartupRegistration.Write", ex);
-            _ready = false;
             _settings.LaunchAtStartup = previous;
-            try { StartupToggle.IsChecked = previous; } catch (Exception) { }
+            if (showError)
+            {
+                _ready = false;
+                try
+                {
+                    StartupToggle.IsChecked = previous;
+                    AutoConnectToggle.IsEnabled = previous;
+                }
+                catch (Exception) { }
+                _ready = true;
+                ShowFeedback("无法更改开机自启动，请检查当前用户的启动项权限后重试。", true);
+            }
+            return false;
+        }
+    }
+
+    private void StartupToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        var enabled = StartupToggle.IsChecked == true;
+        if (_settings.LaunchAtStartup == enabled) return;
+        if (!ApplyStartupRegistration(enabled, true)) return;
+        AutoConnectToggle.IsEnabled = enabled;
+        var message = enabled ? "已开启开机自启动。" : "已关闭开机自启动。";
+        if (!enabled && _settings.AutoConnectOnStartup)
+        {
+            _settings.AutoConnectOnStartup = false;
+            _ready = false;
+            AutoConnectToggle.IsChecked = false;
             _ready = true;
-            ShowFeedback("无法更改开机自启动，请检查当前用户的启动项权限后重试。", true);
+            message = "已关闭开机自启动和开机自动连接。";
+        }
+        if (TrySaveSettings()) ShowFeedback(message);
+    }
+
+    private void AutoConnectToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        var enabled = AutoConnectToggle.IsChecked == true;
+        if (_settings.AutoConnectOnStartup == enabled) return;
+        if (enabled && !_settings.LaunchAtStartup)
+        {
+            if (!ApplyStartupRegistration(true, false))
+            {
+                _ready = false;
+                AutoConnectToggle.IsChecked = false;
+                _ready = true;
+                ShowFeedback("无法开启开机自启动，因此未开启开机自动连接。", true);
+                return;
+            }
+            _settings.LaunchAtStartup = true;
+            _ready = false;
+            StartupToggle.IsChecked = true;
+            AutoConnectToggle.IsEnabled = true;
+            _ready = true;
+        }
+        _settings.AutoConnectOnStartup = enabled;
+        if (TrySaveSettings())
+            ShowFeedback(enabled ? "已开启开机自动连接：登录 Windows 后将自动连接上次选择的节点并隐藏到托盘。" : "已关闭开机自动连接。");
+    }
+
+    private void AutoReconnectToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        var enabled = AutoReconnectToggle.IsChecked == true;
+        if (_settings.AutoReconnect == enabled) return;
+        _settings.AutoReconnect = enabled;
+        _viewModel?.SetAutoReconnectEnabled(enabled);
+        if (TrySaveSettings())
+        {
+            ShowFeedback(enabled
+                ? "已开启断线自动重连：网络变化或隧道异常时会自动恢复连接。"
+                : "已关闭断线自动重连。");
         }
     }
 

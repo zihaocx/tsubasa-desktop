@@ -1,7 +1,7 @@
 <Window x:Class="TsubasaDesk.App.Views.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="设置 · Tsubasa Desk" Width="560" Height="690"
+        Title="设置 · Tsubasa Desk" Width="560" Height="760"
         WindowStyle="None" AllowsTransparency="False" Background="{DynamicResource BgBrush}"
         ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -68,7 +68,7 @@
                     <Image Width="44" Height="44" Source="/TsubasaDesk;component/Assets/logo.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="设置" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource T_F3F8FE}"/>
-                        <TextBlock Text="调整外观、启动与关闭行为，更改即时生效。" FontSize="12" Foreground="{DynamicResource T_8EA4C0}" Margin="0,4,0,0"/>
+                        <TextBlock Text="调整外观、连接保护与启动行为，更改即时生效。" FontSize="12" Foreground="{DynamicResource T_8EA4C0}" Margin="0,4,0,0"/>
                     </StackPanel>
                 </StackPanel>
                 <Button HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource WindowButton}" Click="Done_Click" ToolTip="关闭" AutomationProperties.Name="关闭设置">
@@ -157,8 +157,9 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Startup -->
-                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="16" Padding="17,15" Margin="0,0,0,10">
+                    <!-- Automatic reconnect -->
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="16" Padding="17,15" Margin="0,0,0,10"
+                            AutomationProperties.Name="断线自动重连">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -166,14 +167,53 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <Border Width="32" Height="32" CornerRadius="10" Background="{DynamicResource BlueSoftBrush}" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7E8;" FontSize="15" Foreground="{DynamicResource T_8FC8FF}"/>
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" FontSize="15" Foreground="{DynamicResource T_8FC8FF}"/>
                             </Border>
                             <StackPanel Grid.Column="1" Margin="11,0,14,0" VerticalAlignment="Center">
-                                <TextBlock Text="开机自启动" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                <TextBlock Text="登录 Windows 后自动启动 Tsubasa Desk，仅对当前用户生效。" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                <TextBlock Text="断线自动重连" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock Text="网络切换、睡眠唤醒、握手超时或隧道健康检查失败时，自动重建当前连接；连续最多重试 3 次，手动断开不会触发。" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <CheckBox x:Name="StartupToggle" Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center" Checked="StartupToggle_Changed" Unchecked="StartupToggle_Changed" ToolTip="登录 Windows 后自动启动" AutomationProperties.Name="开机自启动"/>
+                            <CheckBox x:Name="AutoReconnectToggle" Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                      Checked="AutoReconnectToggle_Changed" Unchecked="AutoReconnectToggle_Changed" ToolTip="网络变化或隧道异常时自动重连" AutomationProperties.Name="断线自动重连"/>
                         </Grid>
+                    </Border>
+
+                    <!-- Startup -->
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="16" Padding="17,15" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="32" Height="32" CornerRadius="10" Background="{DynamicResource BlueSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7E8;" FontSize="15" Foreground="{DynamicResource T_8FC8FF}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="11,0,14,0" VerticalAlignment="Center">
+                                    <TextBlock Text="开机自启动" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock Text="登录 Windows 后自动启动 Tsubasa Desk，仅对当前用户生效。" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <CheckBox x:Name="StartupToggle" Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center" Checked="StartupToggle_Changed" Unchecked="StartupToggle_Changed" ToolTip="登录 Windows 后自动启动" AutomationProperties.Name="开机自启动"/>
+                            </Grid>
+                            <Border Height="1" Background="{DynamicResource T_233957}" Margin="0,13,0,13"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="32" Height="32" CornerRadius="10" Background="{DynamicResource BlueSoftBrush}" VerticalAlignment="Center">
+                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE768;" FontSize="15" Foreground="{DynamicResource T_8FC8FF}"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="11,0,14,0" VerticalAlignment="Center">
+                                    <TextBlock Text="开机自动连接" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock Text="随 Windows 启动时自动连接上次选择的节点，并隐藏到系统托盘。需要先开启开机自启动。" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <CheckBox x:Name="AutoConnectToggle" Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                                          Checked="AutoConnectToggle_Changed" Unchecked="AutoConnectToggle_Changed" ToolTip="开机启动时自动连接节点并最小化到托盘" AutomationProperties.Name="开机自动连接"/>
+                            </Grid>
+                        </StackPanel>
                     </Border>
 
                     <!-- Close behaviour -->

@@ -21,12 +21,16 @@ public sealed class AppSettings
 {
     public AppTheme Theme { get; set; } = AppTheme.Dark;
     public bool LaunchAtStartup { get; set; }
+    public bool AutoConnectOnStartup { get; set; }
+    public bool AutoReconnect { get; set; } = true;
     public CloseWindowAction CloseAction { get; set; } = CloseWindowAction.Minimize;
 
     public AppSettings Clone() => new()
     {
         Theme = Theme,
         LaunchAtStartup = LaunchAtStartup,
+        AutoConnectOnStartup = AutoConnectOnStartup,
+        AutoReconnect = AutoReconnect,
         CloseAction = CloseAction
     };
 

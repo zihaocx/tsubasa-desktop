@@ -172,6 +172,12 @@
                         <TextBlock Text="节点详情" FontSize="13" Foreground="{DynamicResource T_7F94B1}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0">
+                        <Button Style="{StaticResource GhostButton}" Click="Diagnostics_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="一键检查连接、代理与运行环境，并导出脱敏诊断报告" AutomationProperties.Name="一键诊断">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE9D9;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>
+                                <TextBlock Text="一键诊断" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource GhostButton}" Click="Logs_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="查看运行与连接诊断日志" AutomationProperties.Name="运行日志">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7C3;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>

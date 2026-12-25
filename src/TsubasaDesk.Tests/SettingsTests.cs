@@ -14,6 +14,8 @@ public sealed class SettingsTests
 
         Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.False(settings.LaunchAtStartup);
+        Assert.False(settings.AutoConnectOnStartup);
+        Assert.True(settings.AutoReconnect);
         Assert.Equal(CloseWindowAction.Minimize, settings.CloseAction);
         Assert.False(File.Exists(Path.Combine(dir.Path, "settings.json")));
     }
@@ -23,15 +25,26 @@ public sealed class SettingsTests
     {
         using var dir = new TemporaryDirectory();
         var store = new SettingsStore(Path.Combine(dir.Path, "preferences"));
-        store.Save(new AppSettings { Theme = AppTheme.Light, LaunchAtStartup = true, CloseAction = CloseWindowAction.Exit });
+        store.Save(new AppSettings
+        {
+            Theme = AppTheme.Light,
+            LaunchAtStartup = true,
+            AutoConnectOnStartup = true,
+            AutoReconnect = false,
+            CloseAction = CloseWindowAction.Exit
+        });
 
         var loaded = store.Load();
         var raw = File.ReadAllText(store.FilePath, Encoding.UTF8);
 
         Assert.Equal(AppTheme.Light, loaded.Theme);
         Assert.True(loaded.LaunchAtStartup);
+        Assert.True(loaded.AutoConnectOnStartup);
+        Assert.False(loaded.AutoReconnect);
         Assert.Equal(CloseWindowAction.Exit, loaded.CloseAction);
         Assert.Contains("\"Theme\": \"Light\"", raw, StringComparison.Ordinal);
+        Assert.Contains("\"AutoConnectOnStartup\": true", raw, StringComparison.Ordinal);
+        Assert.Contains("\"AutoReconnect\": false", raw, StringComparison.Ordinal);
         Assert.Contains("\"CloseAction\": \"Exit\"", raw, StringComparison.Ordinal);
         Assert.Equal(new[] { "settings.json" }, Directory.GetFiles(store.DirectoryPath).Select(Path.GetFileName).ToArray());
     }
@@ -48,6 +61,8 @@ public sealed class SettingsTests
 
         Assert.Equal(AppTheme.Dark, loaded.Theme);
         Assert.False(loaded.LaunchAtStartup);
+        Assert.False(loaded.AutoConnectOnStartup);
+        Assert.True(loaded.AutoReconnect);
         Assert.Equal(CloseWindowAction.Minimize, loaded.CloseAction);
     }
 
@@ -64,6 +79,8 @@ public sealed class SettingsTests
 
             Assert.Equal(AppTheme.Dark, loaded.Theme);
             Assert.False(loaded.LaunchAtStartup);
+            Assert.False(loaded.AutoConnectOnStartup);
+            Assert.True(loaded.AutoReconnect);
             Assert.Equal(CloseWindowAction.Minimize, loaded.CloseAction);
         }
     }
@@ -81,6 +98,8 @@ public sealed class SettingsTests
 
         Assert.Equal(AppTheme.Dark, loaded.Theme);
         Assert.False(loaded.LaunchAtStartup);
+        Assert.False(loaded.AutoConnectOnStartup);
+        Assert.True(loaded.AutoReconnect);
         Assert.Equal(CloseWindowAction.Minimize, loaded.CloseAction);
     }
 
@@ -95,6 +114,8 @@ public sealed class SettingsTests
 
         Assert.Equal(AppTheme.Dark, loaded.Theme);
         Assert.True(loaded.LaunchAtStartup);
+        Assert.False(loaded.AutoConnectOnStartup);
+        Assert.True(loaded.AutoReconnect);
         Assert.Equal(CloseWindowAction.Exit, loaded.CloseAction);
     }
 
@@ -104,7 +125,11 @@ public sealed class SettingsTests
         var valueName = "TsubasaDesk-Test-" + Guid.NewGuid().ToString("N");
         var registration = new StartupRegistration(Path.Combine(Path.GetTempPath(), "TsubasaDesk-test", "TsubasaDesk.exe"), valueName);
 
-        Assert.Equal($"\"{registration.ExecutablePath}\"", registration.Command);
+        Assert.Equal($"\"{registration.ExecutablePath}\" {StartupRegistration.AutostartArgument}", registration.Command);
+        Assert.True(StartupRegistration.IsAutostartLaunch(new[] { "--autostart" }));
+        Assert.True(StartupRegistration.IsAutostartLaunch(new[] { "tsubasa://import/v1/test", "--AUTOSTART" }));
+        Assert.False(StartupRegistration.IsAutostartLaunch(Array.Empty<string>()));
+        Assert.False(StartupRegistration.IsAutostartLaunch(new[] { "--autostart-other" }));
         Assert.False(registration.IsEnabled());
         Assert.Throws<ArgumentException>(() => new StartupRegistration(" "));
         Assert.Throws<ArgumentException>(() => new StartupRegistration(registration.ExecutablePath, " "));

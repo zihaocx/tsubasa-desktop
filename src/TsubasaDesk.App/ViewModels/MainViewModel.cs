@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using System.ComponentModel;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -10,6 +13,7 @@ using TsubasaDesk.Core.Engine;
 using TsubasaDesk.Core.Models;
 using TsubasaDesk.Core.Networking;
 using TsubasaDesk.Core.Security;
+using TsubasaDesk.Core.Settings;
 using TsubasaDesk.Core.Storage;
 using TsubasaDesk.Core.Updates;
 
@@ -22,7 +26,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private YamabikoEngine _engine;
     private readonly SystemProxyManager _systemProxy;
     private readonly DispatcherTimer _timer;
+    private readonly DispatcherTimer _reconnectTimer;
+    private readonly DispatcherTimer _healthTimer;
+    private readonly TunnelHealthProbe _healthProbe = new();
+    private readonly HealthFailureTracker _healthFailures = new();
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
+    private readonly string _appVersion;
     private TunnelProfile? _selected;
     private EngineSnapshot _snapshot = new(EnginePhase.Idle, false, "", "", 0, 0, 0, 0, "", "", null);
     private string _systemProxyMessage = "";
@@ -34,6 +43,16 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private bool _reconciling;
     private bool _disposeStarted;
     private Task? _reconcileTask;
+    private bool _autoReconnectEnabled = true;
+    private bool _userWantsConnected;
+    private bool _reconnectInProgress;
+    private bool _reconnectAgain;
+    private bool _autoRetryExhausted;
+    private bool _healthProbeRunning;
+    private int _reconnectAttempt;
+    private string _reconnectReason = "";
+    private DateTimeOffset _snapshotSince = DateTimeOffset.UtcNow;
+    private DateTimeOffset _healthySince = DateTimeOffset.MinValue;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string, bool>? Notice;
@@ -100,9 +119,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         DataDirectory = ProfileStore.DefaultDirectory();
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
         ThemeManager.ThemeChanged += OnThemeChanged;
-        var appVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "unknown";
-        AppVersionText = $"Tsubasa Desk {appVersion}  ·  智能分流代理";
-        Log.Info($"Tsubasa Desk {appVersion} 启动；数据目录：{DataDirectory}");
+        _appVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+        AppVersionText = $"Tsubasa Desk {_appVersion}  ·  智能分流代理";
+        Log.Info($"Tsubasa Desk {_appVersion} 启动；数据目录：{DataDirectory}");
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
         {
@@ -118,6 +137,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(260) };
         _timer.Tick += (_, _) => PollEngine();
         _timer.Start();
+        _reconnectTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(2) };
+        _reconnectTimer.Tick += OnReconnectTimerTick;
+        _healthTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = AutoReconnectPolicy.HealthCheckInterval };
+        _healthTimer.Tick += OnHealthTimerTick;
+        _healthTimer.Start();
     }
 
     public TunnelProfile? SelectedProfile
@@ -159,6 +183,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     {
         try
         {
+            _reconnectTimer.Stop();
+            _reconnectAgain = false;
+            _reconnectAttempt = 0;
             while (true)
             {
                 await _connectionGate.WaitAsync();
@@ -169,6 +196,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     if (target is null || target.Id == _activeProfileId) break;
 
                     _switching = true;
+                    _healthFailures.Reset();
+                    _healthySince = DateTimeOffset.MinValue;
+                    _autoRetryExhausted = false;
                     var leaving = Profiles.FirstOrDefault(p => p.Id == _activeProfileId)?.Name ?? "当前节点";
                     var profile = target.Clone();
                     Log.Info($"正在切换节点：「{leaving}」→「{profile.Name}」；将重新建立加密通道并更新 Windows 系统代理。");
@@ -198,6 +228,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                     }
                     catch (Exception ex)
                     {
+                        _userWantsConnected = false;
+                        _reconnectTimer.Stop();
+                        _reconnectAttempt = 0;
+                        _autoRetryExhausted = false;
+                        _reconnectAgain = false;
                         PollEngine();
                         Log.Error($"无法切换到节点「{profile.Name}」：{ex.Message}");
                         Notice?.Invoke(string.IsNullOrWhiteSpace(ex.Message) ? $"无法切换到节点「{profile.Name}」。" : ex.Message, true);
@@ -242,9 +277,30 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             next.BytesDown == _snapshot.BytesDown && next.RttMs == _snapshot.RttMs && next.LossPercent == _snapshot.LossPercent &&
             next.Error == _snapshot.Error && next.Problem == _snapshot.Problem && next.ProxyAddress == _snapshot.ProxyAddress &&
             next.SmartRouting == _snapshot.SmartRouting) return;
+        var now = DateTimeOffset.UtcNow;
+        var stateChanged = next.Phase != previous.Phase || next.Secured != previous.Secured;
         _snapshot = next;
+        if (stateChanged)
+        {
+            _snapshotSince = now;
+            if (next.Phase == EnginePhase.Running && next.Secured)
+            {
+                if (!(previous.Phase == EnginePhase.Running && previous.Secured))
+                {
+                    _healthySince = now;
+                    _healthFailures.Reset();
+                }
+            }
+            else _healthySince = DateTimeOffset.MinValue;
+        }
         LogStateTransition(previous, next);
         UpdateSystemProxy(next);
+        if (stateChanged && next.Phase == EnginePhase.Faulted && !_switching &&
+            _autoReconnectEnabled && _userWantsConnected && !_disposeStarted && !_autoRetryExhausted)
+        {
+            Log.Warn("连接核心异常退出，准备自动重连。");
+            ScheduleNextRetry("连接核心异常退出");
+        }
         OnPropertyChanged(string.Empty);
     }
 
@@ -336,6 +392,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             if (_disposeStarted) return;
             if (_engine.IsActive)
             {
+                _userWantsConnected = false;
+                _reconnectTimer.Stop();
+                _reconnectAttempt = 0;
+                _autoRetryExhausted = false;
+                _reconnectAgain = false;
+                _healthFailures.Reset();
                 Log.Info("已请求断开连接。");
                 try { await _engine.StopAsync(); }
                 finally
@@ -348,6 +410,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 return;
             }
             if (SelectedProfile is null) return;
+            _userWantsConnected = true;
+            _reconnectAttempt = 0;
+            _autoRetryExhausted = false;
+            _reconnectAgain = false;
+            _healthFailures.Reset();
+            _reconnectTimer.Stop();
             var profile = SelectedProfile.Clone();
             _activeProfileId = profile.Id;
             _lastTrafficLog = default;
@@ -362,12 +430,233 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             catch (Exception ex)
             {
                 _activeProfileId = null;
+                _userWantsConnected = false;
+                _reconnectTimer.Stop();
                 PollEngine();
                 Log.Error($"无法启动连接：{ex.Message}");
                 Notice?.Invoke(string.IsNullOrWhiteSpace(ex.Message) ? "无法启动连接。" : ex.Message, true);
             }
         }
         finally { _connectionGate.Release(); }
+    }
+
+    public bool AutoReconnectEnabled => _autoReconnectEnabled;
+    public int AutoReconnectAttempt => _reconnectAttempt;
+
+    /// <summary>Called when the settings switch changes. Manual disconnects are never retried.</summary>
+    public void SetAutoReconnectEnabled(bool enabled)
+    {
+        if (_autoReconnectEnabled == enabled) return;
+        _autoReconnectEnabled = enabled;
+        if (!enabled)
+        {
+            _reconnectTimer.Stop();
+            _reconnectAttempt = 0;
+            _healthFailures.Reset();
+            _autoRetryExhausted = false;
+            _reconnectAgain = false;
+            Log.Info("已关闭断线自动重连。");
+            return;
+        }
+        Log.Info("已开启断线自动重连。");
+        if (!_disposeStarted && _userWantsConnected && _snapshot.Phase is EnginePhase.Faulted or EnginePhase.Idle)
+        {
+            _reconnectAttempt = 0;
+            _autoRetryExhausted = false;
+            RequestAutoReconnect("恢复自动重连", TimeSpan.Zero);
+        }
+    }
+
+    /// <summary>
+    /// Invoked by the window after network adapters change or the system resumes from sleep.
+    /// Manual disconnects and disabled settings are respected; a fresh network gets a fresh retry budget.
+    /// </summary>
+    public void OnNetworkEnvironmentChanged(string reason)
+    {
+        if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected) return;
+        if (_snapshot.Phase == EnginePhase.Stopping) return;
+        _autoRetryExhausted = false;
+        _reconnectAttempt = 0;
+        _healthFailures.Reset();
+        _healthySince = DateTimeOffset.MinValue;
+        Log.Info($"{reason}：准备自动重连当前节点。");
+        RequestAutoReconnect(reason, TimeSpan.Zero);
+    }
+
+    private void RequestAutoReconnect(string reason, TimeSpan delay)
+    {
+        if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected) return;
+        _reconnectReason = reason;
+        if (_reconnectInProgress)
+        {
+            _reconnectAgain = true;
+            return;
+        }
+        _reconnectTimer.Stop();
+        _reconnectTimer.Interval = delay <= TimeSpan.Zero ? TimeSpan.FromMilliseconds(1) : delay;
+        _reconnectTimer.Start();
+    }
+
+    private void ScheduleNextRetry(string reason)
+    {
+        if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected || _autoRetryExhausted) return;
+        if (!AutoReconnectPolicy.CanRetry(_reconnectAttempt))
+        {
+            ExhaustAutoReconnect();
+            return;
+        }
+        var delay = AutoReconnectPolicy.DelayBeforeNextAttempt(_reconnectAttempt);
+        _reconnectReason = reason;
+        _reconnectTimer.Stop();
+        _reconnectTimer.Interval = delay;
+        _reconnectTimer.Start();
+        Log.Warn($"将在 {delay.TotalSeconds:0} 秒后自动重连当前节点（第 {_reconnectAttempt + 1}/{AutoReconnectPolicy.MaxAttempts} 次）。");
+    }
+
+    private void ExhaustAutoReconnect()
+    {
+        if (_autoRetryExhausted) return;
+        _autoRetryExhausted = true;
+        _reconnectTimer.Stop();
+        Log.Error($"自动重连本轮已尝试 {_reconnectAttempt} 次仍失败，暂停重试；网络恢复或手动重新连接时会再次尝试。");
+        Notice?.Invoke("自动重连暂未成功，已暂停重试；请检查网络或节点后手动重新连接。", true);
+    }
+
+    private async void OnReconnectTimerTick(object? sender, EventArgs e)
+    {
+        _reconnectTimer.Stop();
+        if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected) return;
+        if (_reconnectInProgress)
+        {
+            _reconnectAgain = true;
+            return;
+        }
+        await RunAutoReconnectAttemptAsync(_reconnectReason);
+    }
+
+    private async Task RunAutoReconnectAttemptAsync(string reason)
+    {
+        _reconnectInProgress = true;
+        try
+        {
+            if (!AutoReconnectPolicy.CanRetry(_reconnectAttempt))
+            {
+                ExhaustAutoReconnect();
+                return;
+            }
+            await _connectionGate.WaitAsync();
+            try
+            {
+                if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected) return;
+                if (_switching) return;
+                _reconnectAttempt++;
+                _reconnectReason = reason;
+                _healthySince = DateTimeOffset.MinValue;
+                _healthFailures.Reset();
+                Log.Info($"开始第 {_reconnectAttempt}/{AutoReconnectPolicy.MaxAttempts} 次自动重连：{reason}。");
+                var stopping = _engine.StopAsync();
+                PollEngine();
+                await stopping;
+                _activeProfileId = null;
+                PollEngine();
+                if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected) return;
+                var target = _selected;
+                if (target is null)
+                {
+                    ScheduleNextRetry("没有可用节点");
+                    return;
+                }
+                var profile = target.Clone();
+                _activeProfileId = profile.Id;
+                _lastTrafficLog = default;
+                Log.Info($"自动重连：启动节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}。");
+                try
+                {
+                    var starting = _engine.StartAsync(profile);
+                    PollEngine();
+                    await starting;
+                    PollEngine();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error($"自动重连第 {_reconnectAttempt} 次失败：{ex.Message}");
+                    PollEngine();
+                    if (_snapshot.Phase != EnginePhase.Faulted) ScheduleNextRetry("连接启动失败");
+                }
+            }
+            finally { _connectionGate.Release(); }
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"自动重连过程中发生错误：{ex.Message}");
+            PollEngine();
+            ScheduleNextRetry("自动重连异常");
+        }
+        finally
+        {
+            _reconnectInProgress = false;
+            if (_reconnectAgain && !_disposeStarted)
+            {
+                _reconnectAgain = false;
+                RequestAutoReconnect(_reconnectReason, TimeSpan.Zero);
+            }
+        }
+    }
+
+    private async void OnHealthTimerTick(object? sender, EventArgs e)
+    {
+        if (_disposeStarted || _healthProbeRunning || !_autoReconnectEnabled || !_userWantsConnected) return;
+        var now = DateTimeOffset.UtcNow;
+        var snap = _snapshot;
+        if ((snap.Phase is EnginePhase.Starting or EnginePhase.Running) &&
+            !(snap.Phase == EnginePhase.Running && snap.Secured))
+        {
+            if (now - _snapshotSince >= AutoReconnectPolicy.HandshakeTimeout && !_reconnectInProgress)
+            {
+                Log.Warn(snap.Phase == EnginePhase.Running ? "等待安全会话握手超时，将自动重连。" : "连接核心启动超时，将自动重连。");
+                _healthFailures.Reset();
+                RequestAutoReconnect(snap.Phase == EnginePhase.Running ? "握手超时" : "核心启动超时", TimeSpan.Zero);
+            }
+            return;
+        }
+        if (snap.Phase != EnginePhase.Running || !snap.Secured) return;
+
+        if (_healthySince != DateTimeOffset.MinValue && now - _healthySince >= AutoReconnectPolicy.HealthyResetDelay)
+        {
+            if (_reconnectAttempt > 0)
+            {
+                _reconnectAttempt = 0;
+                Log.Info("隧道已稳定运行 30 秒，自动重连计数已重置。");
+            }
+            _autoRetryExhausted = false;
+        }
+
+        _healthProbeRunning = true;
+        var probeProxy = snap.ProxyAddress;
+        var probeStartedAt = snap.StartedAt;
+        bool healthy;
+        try { healthy = await _healthProbe.CheckAsync(snap.ProxyAddress); }
+        catch (OperationCanceledException) { return; }
+        catch { healthy = false; }
+        finally { _healthProbeRunning = false; }
+
+        if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected) return;
+        if (_snapshot.Phase != EnginePhase.Running || !_snapshot.Secured) return;
+        if (_snapshot.ProxyAddress != probeProxy || _snapshot.StartedAt != probeStartedAt) return;
+        if (healthy)
+        {
+            _healthFailures.RecordSuccess();
+            return;
+        }
+        if (_healthFailures.RecordFailure())
+        {
+            Log.Warn($"健康检查连续 {AutoReconnectPolicy.HealthFailureThreshold} 次失败：隧道可能已失效，将自动重连。");
+            RequestAutoReconnect("隧道健康检查失败", TimeSpan.Zero);
+        }
+        else
+        {
+            Log.Warn($"健康检查失败（{_healthFailures.ConsecutiveFailures}/{AutoReconnectPolicy.HealthFailureThreshold}），继续观察。");
+        }
     }
 
     public void Upsert(TunnelProfile profile)
@@ -647,6 +936,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             if (_engine.IsActive)
             {
+                _userWantsConnected = false;
+                _reconnectTimer.Stop();
+                _reconnectAttempt = 0;
+                _autoRetryExhausted = false;
+                _reconnectAgain = false;
+                _healthFailures.Reset();
                 Log.Info($"安装核心 v{package.Version.Canonical} 前先断开当前连接。");
                 try { await _engine.StopAsync(); }
                 finally
@@ -681,6 +976,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             if (_engine.IsActive)
             {
+                _userWantsConnected = false;
+                _reconnectTimer.Stop();
+                _reconnectAttempt = 0;
+                _autoRetryExhausted = false;
+                _reconnectAgain = false;
+                _healthFailures.Reset();
                 Log.Info("回滚连接核心前先断开当前连接。");
                 try { await _engine.StopAsync(); }
                 finally
@@ -696,6 +997,139 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             return result;
         }
         finally { _connectionGate.Release(); }
+    }
+
+    /// <summary>Builds a sanitized report and stores it under the local diagnostics directory.</summary>
+    public async Task<(string Report, string FilePath)> RunDiagnosticsAsync(AppSettings settings,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var snapshot = _engine.Snapshot();
+        bool? localProxyReachable = null;
+        if (snapshot.Phase == EnginePhase.Running && snapshot.Secured &&
+            TryParseProxyAddress(snapshot.ProxyAddress, out var proxyHost, out var proxyPort))
+        {
+            try
+            {
+                using var tcp = new TcpClient();
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(800);
+                await tcp.ConnectAsync(proxyHost, proxyPort, cts.Token);
+                localProxyReachable = tcp.Connected;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { localProxyReachable = false; }
+            catch (SocketException) { localProxyReachable = false; }
+        }
+
+        var networks = new List<string>();
+        bool networkAvailable;
+        try
+        {
+            networkAvailable = NetworkInterface.GetIsNetworkAvailable();
+            foreach (var group in NetworkInterface.GetAllNetworkInterfaces()
+                         .Where(n => n.OperationalStatus == OperationalStatus.Up &&
+                                     n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                         .GroupBy(n => n.NetworkInterfaceType.ToString()))
+                networks.Add($"{group.Key} × {group.Count()}");
+        }
+        catch (NetworkInformationException) { networkAvailable = false; }
+
+        var sensitive = new List<string>();
+        void AddSensitive(string? value)
+        {
+            if (!string.IsNullOrWhiteSpace(value)) sensitive.Add(value.Trim());
+        }
+        foreach (var profile in Profiles)
+        {
+            AddSensitive(profile.Name);
+            AddSensitive(profile.Sni);
+            foreach (var server in profile.Servers)
+            {
+                AddSensitive(server);
+                AddSensitive(ExtractServerHost(server));
+            }
+        }
+
+        var selected = SelectedProfile;
+        var nodeConfiguration = selected is null ? "" : DescribeProfileConfiguration(selected);
+        var theme = settings.Theme == AppTheme.Light ? "浅色" : "深色";
+        var closeAction = settings.CloseAction == CloseWindowAction.Minimize ? "最小化到系统托盘" : "直接退出";
+        var report = DiagnosticReportBuilder.Build(new DiagnosticReportInput
+        {
+            AppVersion = _appVersion,
+            GeneratedAt = DateTimeOffset.Now,
+            DataDirectory = DataDirectory,
+            EngineBinaryPath = _engine.BinaryPath,
+            EngineBinaryExists = File.Exists(_engine.BinaryPath),
+            EnginePhase = snapshot.Phase.ToString(),
+            Secured = snapshot.Secured,
+            CoreVersion = snapshot.ControlVersion,
+            ProxyAddress = snapshot.ProxyAddress,
+            SmartRouting = snapshot.SmartRouting,
+            RttMs = snapshot.RttMs,
+            LossPercent = snapshot.LossPercent,
+            BytesUp = snapshot.BytesUp,
+            BytesDown = snapshot.BytesDown,
+            Problem = snapshot.Problem,
+            Error = snapshot.Error,
+            NodeCount = Profiles.Count,
+            NodeConfiguration = nodeConfiguration,
+            AutoReconnectEnabled = _autoReconnectEnabled,
+            AutoReconnectAttempt = _reconnectAttempt,
+            AutoConnectOnStartup = settings.AutoConnectOnStartup,
+            LaunchAtStartup = settings.LaunchAtStartup,
+            Theme = theme,
+            CloseAction = closeAction,
+            SystemProxyManaged = _systemProxy.IsManaged,
+            SystemProxyMessage = _systemProxyMessage,
+            LocalProxyReachable = localProxyReachable,
+            NetworkAvailable = networkAvailable,
+            Networks = networks,
+            SensitiveValues = sensitive,
+            LogTail = Log.ReadTail(160)
+        });
+
+        var directory = Path.Combine(DataDirectory, "diagnostics");
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, $"TsubasaDesk-diagnostics-{DateTime.Now:yyyyMMdd-HHmmss-fff}.txt");
+        await File.WriteAllTextAsync(path, report, new UTF8Encoding(false), cancellationToken);
+        Log.Info("已生成脱敏诊断报告。");
+        return (report, path);
+    }
+
+    private static string DescribeProfileConfiguration(TunnelProfile profile)
+    {
+        var protection = profile.HasLook
+            ? $"流量伪装 {profile.Look.ToUpperInvariant()}"
+            : profile.Obfs ? "TLS 混淆 开启" : "混淆 关闭";
+        var fec = profile.Fec ? $"开启(Gen={profile.FecGen}, Min={profile.FecMin})" : "关闭";
+        return $"传输 {profile.Transport.ToUpperInvariant()}, {protection}, FEC {fec}, HARQ {(profile.Harq ? "开启" : "关闭")}, " +
+               $"并发路径 {profile.Paths}, WireMtu {profile.WireMtu}, TunMtu {profile.TunMtu}, " +
+               $"屏蔽 IPv6 {(profile.BlockIPv6 ? "是" : "否")}, keepalive {profile.KeepaliveSeconds}s, " +
+               $"自动系统代理 {(profile.AutoSystemProxy ? "开启" : "关闭")}, 绕过大陆 {(profile.BypassMainland ? "开启" : "关闭")}, 出口数 {profile.Servers.Count}";
+    }
+
+    private static string ExtractServerHost(string server)
+    {
+        var value = server.Trim();
+        if (value.StartsWith('['))
+        {
+            var end = value.IndexOf(']');
+            return end > 1 ? value[1..end] : value;
+        }
+        var colon = value.LastIndexOf(':');
+        return colon > 0 ? value[..colon] : value;
+    }
+
+    private static bool TryParseProxyAddress(string address, out string host, out int port)
+    {
+        host = "";
+        port = 0;
+        var value = address.Trim();
+        var colon = value.LastIndexOf(':');
+        if (colon <= 0 || !int.TryParse(value[(colon + 1)..], out port)) return false;
+        host = value[..colon].Trim('[', ']');
+        return !string.IsNullOrWhiteSpace(host) && port is > 0 and <= 65535;
     }
 
     private async Task SwitchSupervisorAsync(EngineVersion version)
@@ -722,6 +1156,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     {
         if (_disposeStarted) return;
         _disposeStarted = true;
+        _userWantsConnected = false;
+        _reconnectTimer.Stop();
+        _healthTimer.Stop();
         ThemeManager.ThemeChanged -= OnThemeChanged;
         _timer.Stop();
         Log.Info("Tsubasa Desk 正在退出…");

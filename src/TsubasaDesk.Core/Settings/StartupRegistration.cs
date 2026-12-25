@@ -11,6 +11,7 @@ namespace TsubasaDesk.Core.Settings;
 public sealed class StartupRegistration
 {
     public const string DefaultValueName = "TsubasaDesk";
+    public const string AutostartArgument = "--autostart";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ShortcutDescription = "Tsubasa Desk";
     private readonly string _shortcutDirectory;
@@ -18,9 +19,12 @@ public sealed class StartupRegistration
 
     public string ExecutablePath { get; }
     public string ValueName { get; }
-    public string Command => $"\"{ExecutablePath}\"";
+    public string Command => $"\"{ExecutablePath}\" {AutostartArgument}";
     public string ShortcutPath => Path.Combine(_shortcutDirectory, ValueName + ".lnk");
     public string ShortcutDirectory => _shortcutDirectory;
+
+    public static bool IsAutostartLaunch(IEnumerable<string>? arguments) =>
+        arguments?.Any(a => string.Equals(a, AutostartArgument, StringComparison.OrdinalIgnoreCase)) == true;
 
     public StartupRegistration(string executablePath, string valueName = DefaultValueName)
     {
@@ -100,7 +104,12 @@ public sealed class StartupRegistration
     private bool IsShortcutEnabled()
     {
         if (!File.Exists(ShortcutPath)) return false;
-        try { return string.Equals(Path.GetFullPath(new ShortcutFile(ShortcutPath).ReadTarget()), ExecutablePath, StringComparison.OrdinalIgnoreCase); }
+        try
+        {
+            var (target, arguments) = new ShortcutFile(ShortcutPath).Read();
+            return string.Equals(Path.GetFullPath(target), ExecutablePath, StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(arguments.Trim(), AutostartArgument, StringComparison.OrdinalIgnoreCase);
+        }
         catch (Exception ex) when (ex is COMException or IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
     }
 
@@ -133,7 +142,7 @@ public sealed class StartupRegistration
                 shell = Activator.CreateInstance(_shellType) ?? throw new InvalidOperationException("Windows Script Host could not be started.");
                 shortcut = shell.CreateShortcut(_path);
                 shortcut.TargetPath = executablePath;
-                shortcut.Arguments = "";
+                shortcut.Arguments = AutostartArgument;
                 shortcut.WorkingDirectory = Path.GetDirectoryName(executablePath) ?? "";
                 shortcut.WindowStyle = 1;
                 shortcut.Description = ShortcutDescription;
@@ -148,13 +157,18 @@ public sealed class StartupRegistration
 
         public string ReadTarget()
         {
+            return Read().Target;
+        }
+
+        public (string Target, string Arguments) Read()
+        {
             dynamic? shell = null;
             dynamic? shortcut = null;
             try
             {
                 shell = Activator.CreateInstance(_shellType) ?? throw new InvalidOperationException("Windows Script Host could not be started.");
                 shortcut = shell.CreateShortcut(_path);
-                return (string?)shortcut.TargetPath ?? "";
+                return ((string?)shortcut.TargetPath ?? "", (string?)shortcut.Arguments ?? "");
             }
             finally
             {
