@@ -65,6 +65,49 @@ public partial class DiagnosticsWindow : Window
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RunAsync();
 
+    private async void Repair_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _closed) return;
+        _busy = true;
+        RepairButton.IsEnabled = false;
+        RefreshButton.IsEnabled = false;
+        CopyButton.IsEnabled = false;
+        SaveAsButton.IsEnabled = false;
+        StatusText.Text = "正在执行一键修复并重新检查…";
+        try
+        {
+            var summary = await _vm.RunRepairAsync();
+            if (_closed) return;
+            _busy = false;
+            await RunAsync();
+            if (_closed) return;
+            if (!string.IsNullOrEmpty(_report) && !string.IsNullOrEmpty(_lastSavedPath))
+            {
+                try { File.AppendAllText(_lastSavedPath, Environment.NewLine + Environment.NewLine + summary + Environment.NewLine, new UTF8Encoding(false)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            ReportText.Text = _report + Environment.NewLine + Environment.NewLine + summary;
+            StatusText.Text = $"一键修复已执行并重新诊断 · {DateTime.Now:HH:mm:ss}";
+            CopyButton.IsEnabled = true;
+            SaveAsButton.IsEnabled = true;
+        }
+        catch (Exception ex)
+        {
+            if (_closed) return;
+            _vm.Log.Error($"一键修复失败：{ex.Message}");
+            StatusText.Text = "一键修复失败：" + ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            if (!_closed)
+            {
+                RepairButton.IsEnabled = true;
+                RefreshButton.IsEnabled = true;
+            }
+        }
+    }
+
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(_report)) return;

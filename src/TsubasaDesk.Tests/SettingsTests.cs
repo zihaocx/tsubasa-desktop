@@ -120,6 +120,19 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public void Follow_system_theme_is_a_valid_persisted_choice()
+    {
+        using var dir = new TemporaryDirectory();
+        var store = new SettingsStore(dir.Path);
+        store.Save(new AppSettings { Theme = AppTheme.System });
+
+        var loaded = store.Load();
+
+        Assert.Equal(AppTheme.System, loaded.Theme);
+        Assert.Contains("\"Theme\": \"System\"", File.ReadAllText(store.FilePath, Encoding.UTF8), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Startup_registration_quotes_the_executable_and_is_disabled_when_absent()
     {
         var valueName = "TsubasaDesk-Test-" + Guid.NewGuid().ToString("N");

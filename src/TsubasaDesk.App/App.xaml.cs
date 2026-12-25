@@ -50,6 +50,8 @@ public partial class App : Application
             settings.Theme = AppTheme.Dark;
             ThemeManager.Apply(AppTheme.Dark);
         }
+        try { Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged; }
+        catch (Exception ex) { LogError("ThemeWatcher", ex); }
         var args = e.Args;
         var link = args.FirstOrDefault(a => a.StartsWith("tsubasa://", StringComparison.OrdinalIgnoreCase));
         var startHidden = StartupRegistration.IsAutostartLaunch(args) && settings.AutoConnectOnStartup;
@@ -62,6 +64,20 @@ public partial class App : Application
         }
         MainWindow = window;
         window.Show();
+    }
+
+    private static void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (ThemeManager.RequestedTheme != AppTheme.System) return;
+        try
+        {
+            Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { ThemeManager.RefreshSystemTheme(); }
+                catch (Exception ex) { LogError("ThemeRefresh", ex); }
+            }));
+        }
+        catch (Exception) { }
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

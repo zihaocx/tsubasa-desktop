@@ -54,6 +54,7 @@ public partial class SettingsWindow : Window
         }
         DarkThemeOption.IsChecked = _settings.Theme == AppTheme.Dark;
         LightThemeOption.IsChecked = _settings.Theme == AppTheme.Light;
+        SystemThemeOption.IsChecked = _settings.Theme == AppTheme.System;
         AutoReconnectToggle.IsChecked = _settings.AutoReconnect;
         AutoConnectToggle.IsEnabled = _settings.LaunchAtStartup;
         AutoConnectToggle.IsChecked = _settings.LaunchAtStartup && _settings.AutoConnectOnStartup;
@@ -64,7 +65,8 @@ public partial class SettingsWindow : Window
 
     private async void SettingsWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        (DarkThemeOption.IsChecked == true ? DarkThemeOption : LightThemeOption).Focus();
+        (DarkThemeOption.IsChecked == true ? DarkThemeOption
+            : LightThemeOption.IsChecked == true ? LightThemeOption : SystemThemeOption).Focus();
         RefreshRollbackButton();
         if (_updates is null)
         {
@@ -409,7 +411,12 @@ public partial class SettingsWindow : Window
     private void ThemeOption_Checked(object sender, RoutedEventArgs e)
     {
         if (!_ready || sender is not FrameworkElement { Tag: string tag }) return;
-        var theme = string.Equals(tag, nameof(AppTheme.Light), StringComparison.Ordinal) ? AppTheme.Light : AppTheme.Dark;
+        var theme = tag switch
+        {
+            nameof(AppTheme.Light) => AppTheme.Light,
+            nameof(AppTheme.System) => AppTheme.System,
+            _ => AppTheme.Dark
+        };
         if (_settings.Theme == theme) return;
         try { ThemeManager.Apply(theme); }
         catch (Exception)
@@ -418,7 +425,15 @@ public partial class SettingsWindow : Window
             return;
         }
         _settings.Theme = theme;
-        if (TrySaveSettings()) ShowFeedback(theme == AppTheme.Light ? "已切换到浅色主题。" : "已切换到深色主题。");
+        if (TrySaveSettings())
+        {
+            ShowFeedback(theme switch
+            {
+                AppTheme.Light => "已切换到浅色主题。",
+                AppTheme.System => $"已切换到跟随系统（当前 {(ThemeManager.Current == AppTheme.Light ? "浅色" : "深色")}）。",
+                _ => "已切换到深色主题。"
+            });
+        }
     }
 
     private bool ApplyStartupRegistration(bool enabled, bool showError)

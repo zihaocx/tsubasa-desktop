@@ -113,6 +113,12 @@
                                     </StackPanel>
                                 </RadioButton>
                             </Grid>
+                            <RadioButton x:Name="SystemThemeOption" Margin="0,8,0,0" Style="{StaticResource OptionRadio}" GroupName="ThemeChoice" Tag="System" Checked="ThemeOption_Checked" AutomationProperties.Name="跟随系统主题">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="跟随系统" FontSize="13.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="随 Windows 深色 / 浅色设置自动切换" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,2,0,0"/>
+                                </StackPanel>
+                            </RadioButton>
                         </StackPanel>
                     </Border>
 

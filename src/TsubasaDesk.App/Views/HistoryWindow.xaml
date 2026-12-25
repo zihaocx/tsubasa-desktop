@@ -1,0 +1,110 @@
+<Window x:Class="TsubasaDesk.App.HistoryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="链路历史 · Tsubasa Desk" Width="960" Height="820" MinWidth="860" MinHeight="700" ResizeMode="CanResize"
+        WindowStyle="None" AllowsTransparency="False" Background="{DynamicResource BgBrush}" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Border Background="{DynamicResource T_0B1425}" BorderBrush="{DynamicResource T_263B59}" BorderThickness="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="64"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="72"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="24,0,14,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource T_1A354E}">
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE81C;" FontSize="15" Foreground="{DynamicResource T_7CEAD7}"/>
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="链路历史" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource T_EEF6FF}"/>
+                            <TextBlock Text="延迟、丢包、累计流量曲线与最近连接 / 自动重连事件 · 每 2 秒采样一次（仅保存在本次运行内存中）" FontSize="11" Foreground="{DynamicResource T_8097B3}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource WindowButton}" Click="Close_Click" ToolTip="关闭" AutomationProperties.Name="关闭链路历史">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8BB;" FontSize="11"/>
+                    </Button>
+                </Grid>
+            </Border>
+            <ScrollViewer Grid.Row="1" Margin="24,8,20,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="0,0,8,4">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="14" Padding="15,12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock x:Name="SummaryText" Text="当前会话尚无链路样本。连接并完成握手后开始记录。" FontSize="12" Foreground="{DynamicResource T_BFD5EB}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="RangeText" Text="样本在本次程序运行期间保留于内存，重启或断开后历史仍可查看直到程序退出。" FontSize="10.5" Foreground="{DynamicResource T_7F96B2}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="14" Padding="14,11" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,6">
+                                <TextBlock Text="实时延迟 RTT（毫秒）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}"/>
+                                <TextBlock x:Name="RttRangeText" Text="" FontSize="10.5" Foreground="{DynamicResource T_7F96B2}" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <Border Height="116" Background="{DynamicResource T_101D32}" CornerRadius="10" Padding="6">
+                                <Canvas x:Name="RttCanvas" ClipToBounds="True"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="14" Padding="14,11">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="丢包率（%）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}"/>
+                                    <TextBlock x:Name="LossRangeText" Text="" FontSize="10.5" Foreground="{DynamicResource T_7F96B2}" HorizontalAlignment="Right"/>
+                                </Grid>
+                                <Border Height="116" Background="{DynamicResource T_101D32}" CornerRadius="10" Padding="6">
+                                    <Canvas x:Name="LossCanvas" ClipToBounds="True"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="14" Padding="14,11">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,6">
+                                    <TextBlock Text="累计流量" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Ellipse Width="7" Height="7" Fill="#8B8CFF" VerticalAlignment="Center"/>
+                                        <TextBlock Text="下行" FontSize="10.5" Foreground="{DynamicResource T_7F96B2}" Margin="4,0,8,0"/>
+                                        <Ellipse Width="7" Height="7" Fill="#45E0C0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="上行" FontSize="10.5" Foreground="{DynamicResource T_7F96B2}" Margin="4,0,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Height="116" Background="{DynamicResource T_101D32}" CornerRadius="10" Padding="6">
+                                    <Canvas x:Name="TrafficCanvas" ClipToBounds="True"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="14" Padding="14,11" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="最近连接事件（最新在上）" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}" Margin="0,0,0,7"/>
+                            <ListBox x:Name="EventsList" Height="155" Background="{DynamicResource T_101D32}" BorderThickness="0" Foreground="{DynamicResource T_BFD5EB}"
+                                     FontFamily="{StaticResource MonoFont}" FontSize="11" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     AutomationProperties.Name="最近链路事件"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+            <Grid Grid.Row="2" Margin="24,0,24,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText" Text="曲线随连接自动刷新；断开后保留本次运行的曲线与事件供排查。" FontSize="11" Foreground="{DynamicResource T_818FA5}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="立即刷新" Style="{StaticResource SecondaryButton}" Padding="16,9" FontSize="12" Margin="0,0,8,0" Click="Refresh_Click" AutomationProperties.Name="刷新链路历史"/>
+                    <Button Content="关闭" Style="{StaticResource PrimaryButton}" Padding="22,10" FontSize="12" Click="Close_Click" AutomationProperties.Name="完成链路历史"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

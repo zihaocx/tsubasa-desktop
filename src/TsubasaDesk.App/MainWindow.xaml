@@ -178,6 +178,12 @@
                                 <TextBlock Text="一键诊断" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource GhostButton}" Click="History_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="查看延迟、丢包、流量历史曲线与最近重连事件" AutomationProperties.Name="链路历史">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE81C;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>
+                                <TextBlock Text="历史" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource GhostButton}" Click="NodeTest_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="逐个检测节点延迟、丢包与出口 IP" AutomationProperties.Name="节点检测">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE895;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>
@@ -495,12 +501,21 @@
                                             <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE774;" FontSize="13" Foreground="{DynamicResource T_7ADFD1}"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" Margin="9,0,8,0" VerticalAlignment="Center">
-                                            <TextBlock Text="绕过大陆" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_CDE2F4}"/>
-                                            <TextBlock Text="{Binding BypassMainlandSummary}" FontSize="10.5" Foreground="{DynamicResource T_7E99B7}" Margin="0,3,0,0"/>
+                                            <TextBlock Text="智能分流" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_CDE2F4}"/>
+                                            <TextBlock Text="{Binding BypassMainlandSummary}" FontSize="10.5" Foreground="{DynamicResource T_7E99B7}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
-                                        <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding BypassMainlandEnabled, Mode=TwoWay}" IsEnabled="{Binding CanModify}"
-                                                  VerticalAlignment="Center" ToolTip="参考 v2rayN「绕过大陆」：Google 优先代理，国内及私有地址直连，其余境外地址默认代理"
-                                                  AutomationProperties.Name="绕过大陆智能分流"/>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Style="{StaticResource GhostButton}" Click="Routing_Click" Padding="9,5" FontSize="11.5" Margin="0,0,5,0"
+                                                    ToolTip="切换规则分流 / 全局代理 / 全部直连，编辑自定义规则并查看命中统计" AutomationProperties.Name="分流设置">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" FontSize="11" Foreground="{DynamicResource T_7ADFD1}" Margin="0,0,5,0"/>
+                                                    <TextBlock Text="分流" FontSize="11.5" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding BypassMainlandEnabled, Mode=TwoWay}" IsEnabled="{Binding CanModify}"
+                                                      VerticalAlignment="Center" ToolTip="快速切换规则分流（开）与全局代理（关）；全部直连请在分流设置中选择"
+                                                      AutomationProperties.Name="绕过大陆智能分流"/>
+                                        </StackPanel>
                                     </Grid>
                                 </StackPanel>
                             </Border>

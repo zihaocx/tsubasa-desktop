@@ -3,7 +3,7 @@ using TsubasaDesk.Core.Networking;
 
 namespace TsubasaDesk.Tests;
 
-public sealed class ProxyAndLogTests : IDisposable
+public sealed partial class ProxyAndLogTests : IDisposable
 {
     private readonly string _directory = Path.Combine(AppContext.BaseDirectory, "test-data", "proxy-log-" + Guid.NewGuid().ToString("N"));
 

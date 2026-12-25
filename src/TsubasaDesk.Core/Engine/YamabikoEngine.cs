@@ -55,6 +55,16 @@ public sealed class YamabikoEngine : IAsyncDisposable
     public string BinaryPath => _binaryPath;
     public bool IsActive { get { lock (_gate) return _phase is EnginePhase.Starting or EnginePhase.Running or EnginePhase.Stopping; } }
     public bool IsRunning { get { lock (_gate) return _phase is EnginePhase.Starting or EnginePhase.Running; } }
+    public SmartProxyStats? RoutingStats { get { SmartProxyServer? router; lock (_gate) router = _router; return router?.Stats; } }
+    public IReadOnlyDictionary<string, int> RuleHitCounts
+    {
+        get
+        {
+            SmartProxyServer? router;
+            lock (_gate) router = _router;
+            return router is null ? new Dictionary<string, int>() : router.RuleHitCounts;
+        }
+    }
 
     public YamabikoEngine(string binaryPath, string runtimeDirectory, AppLog? logSink = null)
     {
@@ -86,7 +96,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
         }
     }
 
-    public async Task StartAsync(TunnelProfile profile)
+    public async Task StartAsync(TunnelProfile profile, RoutingRuleSet? customRules = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(profile);
@@ -97,7 +107,11 @@ public sealed class YamabikoEngine : IAsyncDisposable
         long generation;
         int publicPort, upstreamPort, controlPort;
         string configPath = Path.Combine(_runtimeDirectory, "yamabiko.toml");
-        var smartRouting = profile.BypassMainland;
+        var routingMode = profile.EffectiveRoutingMode;
+        // Global mode can expose the core's SOCKS/HTTP listener directly. Rule
+        // and Direct modes need our local router to classify destinations.
+        var smartRouting = routingMode != ProfileRoutingMode.Global;
+        var rules = customRules ?? RoutingRuleSet.Empty;
         Process? process = null;
         SmartProxyServer? router = null;
         lock (_gate)
@@ -154,7 +168,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
             {
                 // Interpose the smart router in front of the core's private
                 // SOCKS listener. The public address stays on the usual port.
-                router = new SmartProxyServer(publicPort, upstreamPort, RouteDatabase.Default, _logSink);
+                router = new SmartProxyServer(publicPort, upstreamPort, RouteDatabase.Default, _logSink, routingMode, rules);
                 await router.StartAsync();
                 lock (_gate)
                 {
@@ -163,7 +177,10 @@ public sealed class YamabikoEngine : IAsyncDisposable
                     _router = router;
                     _proxyAddress = router.ListenAddress;
                 }
-                _logSink?.Info($"智能分流已启用：「绕过大陆」白名单，Google 与境外流量经隧道，国内及私有地址直连。本地混合代理 {router.ListenAddress}。");
+                var modeDescription = routingMode == ProfileRoutingMode.Direct
+                    ? "分流模式：全部直连，本地代理流量不会进入加密隧道"
+                    : $"分流模式：规则分流（自定义规则 {rules.Rules.Count} 条 + 内置绕过大陆白名单；未命中默认经隧道）";
+                _logSink?.Info($"{modeDescription}。本地混合代理 {router.ListenAddress}。");
             }
             else
             {
@@ -171,7 +188,7 @@ public sealed class YamabikoEngine : IAsyncDisposable
                 {
                     if (generation == _generation) _proxyAddress = $"127.0.0.1:{publicPort}";
                 }
-                _logSink?.Info("此节点已关闭智能分流，全部代理流量经隧道转发。");
+                _logSink?.Info("分流模式：全局代理，全部代理流量经隧道转发。");
             }
             _ = MonitorAsync(process, generation, _controlUrl);
         }

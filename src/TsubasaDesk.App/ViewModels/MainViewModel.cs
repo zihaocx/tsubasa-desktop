@@ -12,6 +12,7 @@ using TsubasaDesk.Core.Diagnostics;
 using TsubasaDesk.Core.Engine;
 using TsubasaDesk.Core.Models;
 using TsubasaDesk.Core.Networking;
+using TsubasaDesk.Core.Routing;
 using TsubasaDesk.Core.Security;
 using TsubasaDesk.Core.Settings;
 using TsubasaDesk.Core.Storage;
@@ -25,11 +26,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private readonly ProfileRepository _repository;
     private YamabikoEngine _engine;
     private readonly SystemProxyManager _systemProxy;
+    private readonly ConnectionRepairService _repairService;
     private readonly DispatcherTimer _timer;
     private readonly DispatcherTimer _reconnectTimer;
     private readonly DispatcherTimer _healthTimer;
     private readonly TunnelHealthProbe _healthProbe = new();
     private readonly SubscriptionClient _subscriptionClient = new();
+    private readonly RoutingRuleStore _routingRuleStore;
+    private RoutingRuleSet _routingRules = RoutingRuleSet.Empty;
     private readonly HealthFailureTracker _healthFailures = new();
     private readonly HashSet<string> _failedFailoverIds = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
@@ -55,6 +59,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private string _reconnectReason = "";
     private DateTimeOffset _snapshotSince = DateTimeOffset.UtcNow;
     private DateTimeOffset _healthySince = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastHistorySampleAt = DateTimeOffset.MinValue;
     private bool _failoverSelection;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -66,6 +71,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public EngineUpdateService EngineUpdates { get; }
     public AppUpdateService AppUpdates { get; }
     public NodeTestService NodeTests { get; }
+    public ConnectionTimeline Timeline { get; } = new();
     public string AppVersion => _appVersion;
     public string AppVersionText { get; }
     public bool AutoSystemProxyEnabled
@@ -95,30 +101,85 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     }
     public bool BypassMainlandEnabled
     {
-        get => SelectedProfile?.BypassMainland ?? true;
+        get => SelectedRoutingMode == ProfileRoutingMode.Rule;
         set
         {
-            if (SelectedProfile is null || SelectedProfile.BypassMainland == value) return;
+            if (SelectedProfile is null) return;
+            var mode = value ? ProfileRoutingMode.Rule : ProfileRoutingMode.Global;
+            if (SelectedRoutingMode == mode) return;
+            SelectedRoutingMode = mode;
+        }
+    }
+    public ProfileRoutingMode SelectedRoutingMode
+    {
+        get => SelectedProfile?.EffectiveRoutingMode ?? ProfileRoutingMode.Rule;
+        set
+        {
+            if (SelectedProfile is null || SelectedProfile.EffectiveRoutingMode == value) return;
             if (!CanModify) { OnPropertyChanged(); return; }
             try
             {
                 var edited = SelectedProfile.Clone();
-                edited.BypassMainland = value;
+                edited.RoutingMode = value;
+                edited.BypassMainland = value == ProfileRoutingMode.Rule;
                 if (!_repository.Update(edited)) { OnPropertyChanged(); return; }
                 Reload(edited.Id);
-                Log.Info(value
-                    ? $"已为节点「{edited.Name}」开启智能分流：国内及私有地址直连，Google 与其它境外流量经隧道。"
-                    : $"已为节点「{edited.Name}」关闭智能分流：全部代理流量经隧道转发。");
+                Log.Info(value switch
+                {
+                    ProfileRoutingMode.Rule => $"已为节点「{edited.Name}」设置分流模式：规则分流（自定义规则 + 绕过大陆，未命中走隧道）。",
+                    ProfileRoutingMode.Global => $"已为节点「{edited.Name}」设置分流模式：全局代理（全部流量经隧道）。",
+                    _ => $"已为节点「{edited.Name}」设置分流模式：全部直连（本地代理不进入隧道）。"
+                });
             }
             catch (Exception ex)
             {
-                Log.Error($"保存智能分流设置失败：{ex.Message}");
-                ReportStorageFailure("无法保存智能分流设置", ex);
+                Log.Error($"保存分流模式设置失败：{ex.Message}");
+                ReportStorageFailure("无法保存分流模式设置", ex);
                 OnPropertyChanged();
             }
         }
     }
-    public string BypassMainlandSummary => BypassMainlandEnabled ? "国内直连 · 其余走隧道" : "全部流量经隧道转发";
+    public string BypassMainlandSummary => SelectedRoutingMode switch
+    {
+        ProfileRoutingMode.Rule => _routingRules.Rules.Count > 0
+            ? $"规则分流 · 自定义 {_routingRules.Rules.Count} 条 + 绕过大陆"
+            : "规则分流 · 国内直连 / 其余走隧道",
+        ProfileRoutingMode.Global => "全局代理 · 全部流量经隧道",
+        _ => "全部直连 · 本地代理不进入隧道"
+    };
+    public string SelectedRoutingModeText => SelectedRoutingMode switch
+    {
+        ProfileRoutingMode.Rule => "规则分流",
+        ProfileRoutingMode.Global => "全局代理",
+        _ => "全部直连"
+    };
+    public RoutingRuleSet RoutingRules => _routingRules;
+    public SmartProxyStats? RoutingStats => _engine.RoutingStats;
+    public IReadOnlyDictionary<string, int> RuleHitCounts => _engine.RuleHitCounts;
+
+    public bool SaveRoutingRules(string text, out IReadOnlyList<string> errors)
+    {
+        var parsed = RoutingRuleSet.Parse(text);
+        errors = parsed.Errors;
+        if (errors.Count > 0) return false;
+        try
+        {
+            _routingRuleStore.Save(parsed.Rules);
+            _routingRules = parsed.Rules;
+            Log.Info($"已保存 {parsed.Rules.Rules.Count} 条自定义分流规则；{(IsEngineActive ? "当前连接仍使用启动时的规则快照，重新连接后生效。" : "下次连接生效。")}");
+            OnPropertyChanged(nameof(RoutingRules));
+            OnPropertyChanged(nameof(BypassMainlandSummary));
+            OnPropertyChanged(string.Empty);
+            Notice?.Invoke($"已保存 {parsed.Rules.Rules.Count} 条自定义分流规则。", false);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ReportStorageFailure("保存自定义分流规则", ex);
+            errors = [$"保存失败：{ex.Message}"];
+            return false;
+        }
+    }
 
     public MainViewModel()
     {
@@ -131,6 +192,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         AppUpdates = new AppUpdateService(AppContext.BaseDirectory, DataDirectory,
             AppUpdateService.TryParseVersion(_appVersion, out var appVersionValue) ? appVersionValue : typeof(MainViewModel).Assembly.GetName().Version);
         NodeTests = new NodeTestService(DataDirectory, Path.Combine(AppContext.BaseDirectory, "engine", "yamabiko.exe"));
+        _routingRuleStore = new RoutingRuleStore(DataDirectory);
+        var loadedRules = _routingRuleStore.Load();
+        _routingRules = loadedRules.Rules;
+        if (loadedRules.Errors.Count > 0) Log.Warn($"自定义分流规则部分无效：{loadedRules.Errors[0]}");
+        if (_routingRules.Rules.Count > 0) Log.Info($"已加载 {_routingRules.Rules.Count} 条自定义分流规则。");
         _ = Task.Run(async () =>
         {
             try
@@ -145,6 +211,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         {
             _systemProxyMessage = recovered;
         }
+        _repairService = new ConnectionRepairService(DataDirectory, _systemProxy, Path.Combine(DataDirectory, "runtime"), Log);
         _repository = new ProfileRepository(new ProfileStore(DataDirectory, new DpapiProtector()));
         EngineUpdates = new EngineUpdateService(AppContext.BaseDirectory, DataDirectory);
         var binary = EngineUpdates.ResolveInstalledBinary();
@@ -153,7 +220,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _engine = new YamabikoEngine(binary, Path.Combine(DataDirectory, "runtime"), Log);
         Reload(_repository.State.SelectedId);
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(260) };
-        _timer.Tick += (_, _) => PollEngine();
+        _timer.Tick += (_, _) =>
+        {
+            PollEngine();
+            SampleTimeline();
+        };
         _timer.Start();
         _reconnectTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(2) };
         _reconnectTimer.Tick += OnReconnectTimerTick;
@@ -237,8 +308,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                         profile = target.Clone();
                         _activeProfileId = profile.Id;
                         _lastTrafficLog = default;
-                        Log.Info($"切换连接：启动节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；智能分流「绕过大陆」：{(profile.BypassMainland ? "开启" : "关闭")}。");
-                        var starting = _engine.StartAsync(profile);
+                        Log.Info($"切换连接：启动节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；分流模式：{RoutingModeLabel(profile.EffectiveRoutingMode)}。");
+                        var starting = _engine.StartAsync(profile, _routingRules);
                         PollEngine();
                         await starting;
                         PollEngine();
@@ -308,9 +379,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 {
                     _healthySince = now;
                     _healthFailures.Reset();
+                    Timeline.AddEvent(now, "连接成功", $"节点「{SelectedProfile?.Name ?? "当前节点"}」加密隧道已连通");
                 }
             }
-            else _healthySince = DateTimeOffset.MinValue;
+            else
+            {
+                _healthySince = DateTimeOffset.MinValue;
+                if (next.Phase == EnginePhase.Faulted && previous.Phase != EnginePhase.Faulted)
+                    Timeline.AddEvent(now, "异常", "连接核心异常退出或握手失败");
+            }
         }
         LogStateTransition(previous, next);
         UpdateSystemProxy(next);
@@ -321,6 +398,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             ScheduleNextRetry("连接核心异常退出");
         }
         OnPropertyChanged(string.Empty);
+    }
+
+    private void SampleTimeline()
+    {
+        if (_snapshot.Phase != EnginePhase.Running || !_snapshot.Secured) return;
+        var now = DateTimeOffset.UtcNow;
+        if (_lastHistorySampleAt != DateTimeOffset.MinValue && now - _lastHistorySampleAt < TimeSpan.FromSeconds(2)) return;
+        _lastHistorySampleAt = now;
+        Timeline.AddSample(new ConnectionSample(now, _snapshot.RttMs, _snapshot.LossPercent, _snapshot.BytesUp, _snapshot.BytesDown));
     }
 
     private void LogStateTransition(EngineSnapshot previous, EngineSnapshot next)
@@ -419,6 +505,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 _reconnectAgain = false;
                 _healthFailures.Reset();
                 Log.Info("已请求断开连接。");
+                Timeline.AddEvent(DateTimeOffset.UtcNow, "手动断开", "用户请求断开连接");
                 try { await _engine.StopAsync(); }
                 finally
                 {
@@ -437,13 +524,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             _reconnectAgain = false;
             _healthFailures.Reset();
             _reconnectTimer.Stop();
+            Timeline.AddEvent(DateTimeOffset.UtcNow, "手动连接", $"请求连接「{SelectedProfile.Name}」");
             var profile = SelectedProfile.Clone();
             _activeProfileId = profile.Id;
             _lastTrafficLog = default;
-            Log.Info($"请求连接节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；智能分流「绕过大陆」：{(profile.BypassMainland ? "开启" : "关闭")}。");
+            Log.Info($"请求连接节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}；分流模式：{RoutingModeLabel(profile.EffectiveRoutingMode)}。");
             try
             {
-                var starting = _engine.StartAsync(profile);
+                var starting = _engine.StartAsync(profile, _routingRules);
                 PollEngine();
                 await starting;
                 PollEngine();
@@ -585,6 +673,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _healthFailures.Reset();
         _healthySince = DateTimeOffset.MinValue;
         Log.Info($"{reason}：准备自动重连当前节点。");
+        Timeline.AddEvent(DateTimeOffset.UtcNow, "网络变化", reason);
         RequestAutoReconnect(reason, TimeSpan.Zero);
     }
 
@@ -651,6 +740,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _healthFailures.Reset();
         _healthySince = DateTimeOffset.MinValue;
         Log.Warn($"节点「{failedName}」自动重连失败，切换到备用节点「{backup.Name}」继续自动重连。");
+        Timeline.AddEvent(DateTimeOffset.UtcNow, "故障切换", $"「{failedName}」→ 备用节点「{backup.Name}」");
         Notice?.Invoke($"「{failedName}」暂时无法连接，已自动切换到备用节点「{backup.Name}」。", false);
         RequestAutoReconnect("自动切换到备用节点", TimeSpan.Zero);
         return true;
@@ -688,6 +778,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 _healthySince = DateTimeOffset.MinValue;
                 _healthFailures.Reset();
                 Log.Info($"开始第 {_reconnectAttempt}/{AutoReconnectPolicy.MaxAttempts} 次自动重连：{reason}。");
+                Timeline.AddEvent(DateTimeOffset.UtcNow, "自动重连", $"第 {_reconnectAttempt}/{AutoReconnectPolicy.MaxAttempts} 次：{reason}");
                 var stopping = _engine.StopAsync();
                 PollEngine();
                 await stopping;
@@ -706,7 +797,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 Log.Info($"自动重连：启动节点「{profile.Name}」→ {profile.Endpoint}；自动接管 Windows 系统代理：{(profile.AutoSystemProxy ? "是" : "否")}。");
                 try
                 {
-                    var starting = _engine.StartAsync(profile);
+                    var starting = _engine.StartAsync(profile, _routingRules);
                     PollEngine();
                     await starting;
                     PollEngine();
@@ -786,6 +877,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         if (_healthFailures.RecordFailure())
         {
             Log.Warn($"健康检查连续 {AutoReconnectPolicy.HealthFailureThreshold} 次失败：隧道可能已失效，将自动重连。");
+            Timeline.AddEvent(DateTimeOffset.UtcNow, "健康检查", $"连续 {AutoReconnectPolicy.HealthFailureThreshold} 次失败，触发自动重连");
             RequestAutoReconnect("隧道健康检查失败", TimeSpan.Zero);
         }
         else
@@ -1004,9 +1096,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 return $"正在切换至「{name}」：正在重新建立本地代理通道，隧道就绪后将自动更新 Windows 系统代理设置。";
             }
             var routing = _snapshot.Phase == EnginePhase.Running && _snapshot.Secured
-                ? (_snapshot.SmartRouting
-                    ? "已启用绕过大陆：Google 与境外经隧道，国内及私有地址直连。"
-                    : "未启用绕过大陆：全部代理流量经隧道。")
+                ? SelectedRoutingMode switch
+                {
+                    ProfileRoutingMode.Rule => _routingRules.Rules.Count > 0
+                        ? $"规则分流：{_routingRules.Rules.Count} 条自定义规则优先，未命中走内置绕过大陆，其余经隧道。"
+                        : "规则分流：Google 与境外经隧道，国内及私有地址直连。",
+                    ProfileRoutingMode.Global => "全局代理：全部代理流量经隧道。",
+                    _ => "全部直连：本地代理流量直接连接，不进入加密隧道。"
+                }
                 : "";
             var status = _snapshot.Phase == EnginePhase.Running && _snapshot.Secured
                 ? _systemProxy.IsManaged
@@ -1134,6 +1231,22 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         finally { _connectionGate.Release(); }
     }
 
+    /// <summary>Runs safe local repairs and returns a human-readable summary.</summary>
+    public async Task<string> RunRepairAsync(CancellationToken cancellationToken = default)
+    {
+        if (_snapshot.Phase is EnginePhase.Starting or EnginePhase.Stopping)
+            return "连接正在启动、切换或停止，请等待操作结束后再执行一键修复。";
+        var report = await _repairService.RunAsync(IsEngineActive, cancellationToken);
+        var proxyDetail = report.Items.FirstOrDefault(item => item.Name == "系统代理")?.Detail;
+        if (!string.IsNullOrWhiteSpace(proxyDetail)) _systemProxyMessage = proxyDetail;
+        Timeline.AddEvent(DateTimeOffset.UtcNow, "一键修复",
+            $"已修复 {report.FixedCount} 项，提示 {report.WarningCount} 项，需处理 {report.FailureCount} 项");
+        Log.Info($"一键修复结果：{report.Items.Count(item => item.Status == RepairItemStatus.Fixed)} 项已修复，" +
+                 $"{report.Items.Count(item => item.Status == RepairItemStatus.Failed)} 项需处理。");
+        OnPropertyChanged(string.Empty);
+        return report.ToText();
+    }
+
     /// <summary>Builds a sanitized report and stores it under the local diagnostics directory.</summary>
     public async Task<(string Report, string FilePath)> RunDiagnosticsAsync(AppSettings settings,
         CancellationToken cancellationToken = default)
@@ -1187,7 +1300,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
         var selected = SelectedProfile;
         var nodeConfiguration = selected is null ? "" : DescribeProfileConfiguration(selected);
-        var theme = settings.Theme == AppTheme.Light ? "浅色" : "深色";
+        var theme = settings.Theme switch
+        {
+            AppTheme.Light => "浅色",
+            AppTheme.System => $"跟随系统（当前 {(ThemeManager.Current == AppTheme.Light ? "浅色" : "深色")}）",
+            _ => "深色"
+        };
         var closeAction = settings.CloseAction == CloseWindowAction.Minimize ? "最小化到系统托盘" : "直接退出";
         var report = DiagnosticReportBuilder.Build(new DiagnosticReportInput
         {
@@ -1241,8 +1359,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         return $"传输 {profile.Transport.ToUpperInvariant()}, {protection}, FEC {fec}, HARQ {(profile.Harq ? "开启" : "关闭")}, " +
                $"并发路径 {profile.Paths}, WireMtu {profile.WireMtu}, TunMtu {profile.TunMtu}, " +
                $"屏蔽 IPv6 {(profile.BlockIPv6 ? "是" : "否")}, keepalive {profile.KeepaliveSeconds}s, " +
-               $"自动系统代理 {(profile.AutoSystemProxy ? "开启" : "关闭")}, 绕过大陆 {(profile.BypassMainland ? "开启" : "关闭")}, 出口数 {profile.Servers.Count}";
+               $"自动系统代理 {(profile.AutoSystemProxy ? "开启" : "关闭")}, 分流模式 {RoutingModeLabel(profile.EffectiveRoutingMode)}, 出口数 {profile.Servers.Count}";
     }
+
+    private static string RoutingModeLabel(ProfileRoutingMode mode) => mode switch
+    {
+        ProfileRoutingMode.Rule => "规则分流",
+        ProfileRoutingMode.Global => "全局代理",
+        _ => "全部直连"
+    };
 
     private static string ExtractServerHost(string server)
     {

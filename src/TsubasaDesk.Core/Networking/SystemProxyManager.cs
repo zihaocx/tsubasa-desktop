@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Text;
@@ -444,6 +447,77 @@ public sealed class SystemProxyManager
                 return false;
             }
         }
+    }
+
+    /// <summary>
+    /// Repairs anomalies left outside an active session: a pending backup is
+    /// restored first; otherwise a loopback proxy on the client's local port
+    /// range with no listening process is treated as stale and disabled.
+    /// Other programs' live or remote proxy settings are never modified.
+    /// </summary>
+    public bool TryRepairStaleLocalProxy(out string message)
+    {
+        lock (_gate)
+        {
+            if (_managed)
+            {
+                message = "当前连接正在使用系统代理，未执行残留清理。";
+                return false;
+            }
+            if (File.Exists(BackupPath)) return TryRecoverPending(out message);
+            try
+            {
+                var current = _backend.Read();
+                var enabled = current.ProxyEnable.Exists && current.ProxyEnable.Kind == "Dword" && current.ProxyEnable.Value == "1";
+                var server = current.ProxyServer.Exists ? current.ProxyServer.Value ?? "" : "";
+                if (!enabled || !IsDeadLoopbackProxy(server))
+                {
+                    message = "未发现残留或失效的本地系统代理。";
+                    return false;
+                }
+                _backend.Restore(current with { ProxyEnable = new ProxyRegistryValue(true, "Dword", "0") });
+                message = $"检测到失效的本地系统代理 {server}，已关闭系统代理开关并保留其他设置。";
+                _log?.Warn(message);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = $"修复系统代理设置失败：{ex.Message}";
+                _log?.Error(message);
+                return false;
+            }
+        }
+    }
+
+    internal static bool IsDeadLoopbackProxy(string? proxyServer, IReadOnlyCollection<int>? activeListeners = null)
+    {
+        if (string.IsNullOrWhiteSpace(proxyServer)) return false;
+        var listeners = activeListeners ?? IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
+            .Where(endpoint => IPAddress.IsLoopback(endpoint.Address))
+            .Select(endpoint => endpoint.Port)
+            .ToHashSet();
+        var ports = new List<int>();
+        foreach (var rawToken in proxyServer.Split([';', ','], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var token = rawToken.Trim();
+            if (token.Length == 0) continue;
+            var equal = token.IndexOf('=');
+            if (equal >= 0)
+            {
+                var scheme = token[..equal].Trim();
+                if (!scheme.Equals("http", StringComparison.OrdinalIgnoreCase) &&
+                    !scheme.Equals("https", StringComparison.OrdinalIgnoreCase)) return false;
+                token = token[(equal + 1)..].Trim();
+            }
+            if (!Uri.TryCreate("http://" + token, UriKind.Absolute, out var uri) || uri.Port <= 0) return false;
+            var host = uri.Host.Trim('[', ']');
+            if (!host.Equals("127.0.0.1", StringComparison.OrdinalIgnoreCase) &&
+                !host.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
+                !host.Equals("::1", StringComparison.OrdinalIgnoreCase)) return false;
+            if (uri.Port is < 1080 or > 1090) return false;
+            ports.Add(uri.Port);
+        }
+        return ports.Count > 0 && ports.All(port => !listeners.Contains(port));
     }
 
     private bool StillOwns(SystemProxyRegistryState current, Backup backup) =>

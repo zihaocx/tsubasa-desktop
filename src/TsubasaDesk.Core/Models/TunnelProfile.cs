@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using TsubasaDesk.Core.Routing;
 
 namespace TsubasaDesk.Core.Models;
 
@@ -40,6 +41,18 @@ public sealed class TunnelProfile
     public bool AutoSystemProxy { get; set; } = true;
     /// <summary>Local preference: route mainland-China destinations direct and send everything else through the tunnel.</summary>
     public bool BypassMainland { get; set; } = true;
+    /// <summary>Explicit routing mode; null in old vaults is derived from BypassMainland (true → Rule, false → Global).</summary>
+    public ProfileRoutingMode? RoutingMode { get; set; }
+
+    [JsonIgnore]
+    public ProfileRoutingMode EffectiveRoutingMode => RoutingMode ?? (BypassMainland ? ProfileRoutingMode.Rule : ProfileRoutingMode.Global);
+    [JsonIgnore]
+    public string RoutingModeText => EffectiveRoutingMode switch
+    {
+        ProfileRoutingMode.Rule => "规则分流",
+        ProfileRoutingMode.Global => "全局代理",
+        _ => "全部直连"
+    };
 
     [JsonIgnore] public string Endpoint => Servers.Count > 0 ? Servers[0] : "未配置地址";
     [JsonIgnore] public string IdShort => Id.Length > 8 ? Id[..8] : Id;
@@ -97,7 +110,8 @@ public sealed class TunnelProfile
             KeepaliveSeconds = KeepaliveSeconds,
             HopSeconds = HopSeconds,
             AutoSystemProxy = AutoSystemProxy,
-            BypassMainland = BypassMainland
+            BypassMainland = BypassMainland,
+            RoutingMode = RoutingMode
         };
     }
 

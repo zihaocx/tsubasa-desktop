@@ -7,7 +7,7 @@ using TsubasaDesk.Core.Routing;
 
 namespace TsubasaDesk.Tests;
 
-public sealed class RoutingTests
+public sealed partial class RoutingTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(6);
 

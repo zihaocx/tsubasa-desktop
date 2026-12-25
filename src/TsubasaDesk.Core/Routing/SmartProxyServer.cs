@@ -22,6 +22,9 @@ public sealed class SmartProxyServer : IAsyncDisposable
     private readonly int _upstreamPort;
     private readonly RouteDatabase _routes;
     private readonly AppLog? _logSink;
+    private readonly ProfileRoutingMode _mode;
+    private readonly RoutingRuleSet _customRules;
+    private readonly ConcurrentDictionary<string, int> _ruleHits = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<long, TcpClient> _clients = new();
     private readonly ConcurrentDictionary<long, Task> _sessions = new();
     private readonly CancellationTokenSource _stop = new();
@@ -36,13 +39,16 @@ public sealed class SmartProxyServer : IAsyncDisposable
     public int ListenPort { get; private set; }
     public string ListenAddress => $"127.0.0.1:{ListenPort}";
     public string UpstreamAddress => $"127.0.0.1:{_upstreamPort}";
+    public ProfileRoutingMode RoutingMode => _mode;
+    public IReadOnlyDictionary<string, int> RuleHitCounts => new Dictionary<string, int>(_ruleHits, StringComparer.Ordinal);
     public SmartProxyStats Stats => new(
         (int)Interlocked.Read(ref _directConnections),
         (int)Interlocked.Read(ref _proxiedConnections),
         (int)Interlocked.Read(ref _failedConnections),
         _clients.Count);
 
-    public SmartProxyServer(int port, int upstreamPort, RouteDatabase? routes = null, AppLog? logSink = null)
+    public SmartProxyServer(int port, int upstreamPort, RouteDatabase? routes = null, AppLog? logSink = null,
+        ProfileRoutingMode mode = ProfileRoutingMode.Rule, RoutingRuleSet? customRules = null)
     {
         if (port is < 0 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
         if (upstreamPort is < 1 or > 65535) throw new ArgumentOutOfRangeException(nameof(upstreamPort));
@@ -50,6 +56,35 @@ public sealed class SmartProxyServer : IAsyncDisposable
         _upstreamPort = upstreamPort;
         _routes = routes ?? RouteDatabase.Default;
         _logSink = logSink;
+        _mode = mode;
+        _customRules = customRules ?? RoutingRuleSet.Empty;
+    }
+
+    private RouteAction ResolveRoute(string host)
+    {
+        RouteAction action;
+        string key;
+        if (_mode == ProfileRoutingMode.Direct)
+        {
+            action = RouteAction.Direct;
+            key = "mode:direct";
+        }
+        else if (_mode == ProfileRoutingMode.Global)
+        {
+            action = RouteAction.Proxy;
+            key = "mode:global";
+        }
+        else if (_customRules.TryMatch(host, out action, out var customId))
+        {
+            key = "custom:" + customId;
+        }
+        else
+        {
+            action = _routes.Classify(host);
+            key = action == RouteAction.Direct ? "builtin:direct" : "builtin:proxy";
+        }
+        _ruleHits.AddOrUpdate(key, 1, (_, count) => count + 1);
+        return action;
     }
 
     public Task StartAsync()
@@ -201,7 +236,7 @@ public sealed class SmartProxyServer : IAsyncDisposable
         TcpClient? target = null;
         try
         {
-            target = await ConnectAsync(host, port, _routes.Classify(host), cancellationToken).ConfigureAwait(false);
+            target = await ConnectAsync(host, port, ResolveRoute(host), cancellationToken).ConfigureAwait(false);
             await WriteSocksReplyAsync(stream, 0, cancellationToken).ConfigureAwait(false);
             await RelayAsync(client, stream, target, cancellationToken).ConfigureAwait(false);
         }
@@ -265,7 +300,7 @@ public sealed class SmartProxyServer : IAsyncDisposable
                     await WriteHttpFailureAsync(stream, 400, "Bad Request", cancellationToken).ConfigureAwait(false);
                     return;
                 }
-                target = await ConnectAsync(host, port, _routes.Classify(host), cancellationToken).ConfigureAwait(false);
+                target = await ConnectAsync(host, port, ResolveRoute(host), cancellationToken).ConfigureAwait(false);
                 await stream.WriteAsync(Encoding.ASCII.GetBytes(
                     "HTTP/1.1 200 Connection Established\r\nProxy-Agent: Tsubasa Desk\r\n\r\n"), cancellationToken).ConfigureAwait(false);
                 await RelayAsync(client, stream, target, cancellationToken).ConfigureAwait(false);
@@ -318,7 +353,7 @@ public sealed class SmartProxyServer : IAsyncDisposable
                 forwarded.Append(line).Append("\r\n");
             }
             forwarded.Append("Connection: close\r\n\r\n");
-            target = await ConnectAsync(connectHost, connectPort, _routes.Classify(connectHost), cancellationToken).ConfigureAwait(false);
+            target = await ConnectAsync(connectHost, connectPort, ResolveRoute(connectHost), cancellationToken).ConfigureAwait(false);
             var targetStream = target.GetStream();
             var head = Encoding.Latin1.GetBytes(forwarded.ToString());
             if (head.Length > 0) await targetStream.WriteAsync(head, cancellationToken).ConfigureAwait(false);

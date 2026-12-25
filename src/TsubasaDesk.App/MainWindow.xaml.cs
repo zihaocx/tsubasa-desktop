@@ -29,6 +29,8 @@ public partial class MainWindow : Window
     private DiagnosticsWindow? _diagnosticsWindow;
     private SubscriptionWindow? _subscriptionWindow;
     private NodeTestWindow? _nodeTestWindow;
+    private RoutingWindow? _routingWindow;
+    private HistoryWindow? _historyWindow;
     private readonly Forms.ContextMenuStrip _trayMenu;
     private readonly Forms.NotifyIcon _trayIcon;
     private readonly Drawing.Icon _trayIconImage;
@@ -47,7 +49,7 @@ public partial class MainWindow : Window
         _startHidden = startHidden;
         _settingsStore = settingsStore;
         _settings = loadedSettings ?? _settingsStore.Load();
-        if (ThemeManager.Current != _settings.Theme) ThemeManager.Apply(_settings.Theme);
+        if (ThemeManager.RequestedTheme != _settings.Theme) ThemeManager.Apply(_settings.Theme);
         _startup = CreateStartupRegistration();
         if (Application.Current is not null) Application.Current.SessionEnding += OnSessionEnding;
         ThemeManager.ThemeChanged += OnThemeChanged;
@@ -280,12 +282,32 @@ public partial class MainWindow : Window
         if (_trayIcon is null) return;
         var selected = _vm.SelectedProfile;
         var text = _vm.IsEngineActive && selected is not null
-            ? $"Tsubasa Desk · {_vm.StatusLabel} · {selected.Name}"
+            ? $"Tsubasa Desk · {_vm.StatusLabel} · {selected.Name}{BuildTrayRateText()}"
             : $"Tsubasa Desk · {_vm.StatusLabel}";
         if (text.Length > 63) text = text[..62] + "…";
         if (text == _lastTrayText) return;
         try { _trayIcon.Text = text; _lastTrayText = text; }
         catch (Exception) { }
+    }
+
+    private string BuildTrayRateText()
+    {
+        var samples = _vm.Timeline.GetSamples();
+        if (samples.Count < 2) return "";
+        var last = samples[^1];
+        var previous = samples[^2];
+        var seconds = (last.Time - previous.Time).TotalSeconds;
+        if (seconds <= 0.5 || seconds > 15) return "";
+        var down = Math.Max(0, last.BytesDown - previous.BytesDown) / seconds;
+        var up = Math.Max(0, last.BytesUp - previous.BytesUp) / seconds;
+        return $" · ↓{FormatRate(down)} ↑{FormatRate(up)}";
+    }
+
+    private static string FormatRate(double bytesPerSecond)
+    {
+        if (bytesPerSecond < 1024) return $"{bytesPerSecond:0} B/s";
+        if (bytesPerSecond < 1024 * 1024) return $"{bytesPerSecond / 1024:0.0} KB/s";
+        return $"{bytesPerSecond / (1024 * 1024):0.0} MB/s";
     }
 
     private void HideToTray()
@@ -419,6 +441,32 @@ public partial class MainWindow : Window
         _subscriptionWindow = new SubscriptionWindow(_vm) { Owner = this };
         _subscriptionWindow.Closed += (_, _) => _subscriptionWindow = null;
         _subscriptionWindow.Show();
+    }
+
+    private void Routing_Click(object sender, RoutedEventArgs e)
+    {
+        if (_routingWindow is not null)
+        {
+            if (_routingWindow.WindowState == WindowState.Minimized) _routingWindow.WindowState = WindowState.Normal;
+            _routingWindow.Activate();
+            return;
+        }
+        _routingWindow = new RoutingWindow(_vm) { Owner = this };
+        _routingWindow.Closed += (_, _) => _routingWindow = null;
+        _routingWindow.Show();
+    }
+
+    private void History_Click(object sender, RoutedEventArgs e)
+    {
+        if (_historyWindow is not null)
+        {
+            if (_historyWindow.WindowState == WindowState.Minimized) _historyWindow.WindowState = WindowState.Normal;
+            _historyWindow.Activate();
+            return;
+        }
+        _historyWindow = new HistoryWindow(_vm) { Owner = this };
+        _historyWindow.Closed += (_, _) => _historyWindow = null;
+        _historyWindow.Show();
     }
 
     private void BackupNode_Click(object sender, RoutedEventArgs e)

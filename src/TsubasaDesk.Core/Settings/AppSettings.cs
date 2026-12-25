@@ -7,7 +7,8 @@ namespace TsubasaDesk.Core.Settings;
 public enum AppTheme
 {
     Dark,
-    Light
+    Light,
+    System
 }
 
 public enum CloseWindowAction

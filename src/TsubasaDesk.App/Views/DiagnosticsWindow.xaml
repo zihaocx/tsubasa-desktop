@@ -65,6 +65,9 @@
                     <TextBlock Text="报告不包含节点名称、节点地址、密码、分享链接或 Windows 用户名，可直接用于反馈。" FontSize="10.5" Foreground="{DynamicResource T_506985}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="RepairButton" Style="{StaticResource SecondaryButton}" Click="Repair_Click" Padding="13,9" FontSize="12" Margin="0,0,8,0" AutomationProperties.Name="执行一键修复" ToolTip="恢复残留系统代理、清理临时运行文件、检查端口与 DNS">
+                        <TextBlock Text="一键修复" FontSize="12"/>
+                    </Button>
                     <Button x:Name="RefreshButton" Style="{StaticResource GhostButton}" Click="Refresh_Click" Padding="11,8" FontSize="12" Foreground="{DynamicResource T_9DB5D1}" Margin="0,0,3,0" AutomationProperties.Name="重新诊断">
                         <TextBlock Text="重新诊断" FontSize="12"/>
                     </Button>
