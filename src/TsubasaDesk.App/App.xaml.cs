@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using TsubasaDesk.Core.Settings;
+using TsubasaDesk.Core.Updates;
 
 namespace TsubasaDesk.App;
 
@@ -10,6 +11,19 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Length > 0 && e.Args[0].Equals("--apply-update", StringComparison.OrdinalIgnoreCase))
+        {
+            // Headless self-update helper mode: wait for the old process, copy files, relaunch.
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            if (!AppUpdateService.TryParseUpdaterArguments(e.Args, out var updaterRequest))
+            {
+                Shutdown(2);
+                return;
+            }
+            var exitCode = Task.Run(() => AppUpdateService.RunUpdaterAsync(updaterRequest)).GetAwaiter().GetResult();
+            Shutdown(exitCode);
+            return;
+        }
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             LogError("AppDomain", args.ExceptionObject as Exception);

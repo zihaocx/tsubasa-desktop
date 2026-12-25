@@ -1,0 +1,154 @@
+<Window x:Class="TsubasaDesk.App.SubscriptionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="订阅与批量导入 · Tsubasa Desk" Width="800" Height="780" MinWidth="720" MinHeight="680" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="False" Background="{DynamicResource BgBrush}" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="SubscriptionItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemBorder" Background="{DynamicResource T_101D32}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="10" Padding="12,9">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource T_162C46}"/>
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border Background="{DynamicResource T_0B1425}" BorderBrush="{DynamicResource T_263B59}" BorderThickness="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="64"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="76"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="24,0,14,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource T_1A354E}">
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE753;" FontSize="15" Foreground="{DynamicResource T_7CEAD7}"/>
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="订阅与批量导入" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource T_EEF6FF}"/>
+                            <TextBlock Text="支持订阅链接刷新，以及一次粘贴多条 tsubasa:// 链接 · 内容仅保存在本机加密节点库" FontSize="11" Foreground="{DynamicResource T_8097B3}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource WindowButton}" Click="Close_Click"
+                            ToolTip="关闭" AutomationProperties.Name="关闭订阅与批量导入">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8BB;" FontSize="11"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" Margin="24,8,20,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="0,0,8,4">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="16" Padding="17,15" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="添加订阅" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="订阅内容可为多行 tsubasa:// 链接，或它们组成的 Base64；链接中的令牌只写入本机 DPAPI 加密节点库。" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="160"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="10"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="名称（可选）" FontSize="11" Foreground="{DynamicResource T_8EA4C0}" Margin="1,0,0,6"/>
+                                    <TextBox x:Name="SubNameInput" Style="{StaticResource InputBox}" Height="42" Padding="11,9" FontSize="12.5" MaxLength="80" AutomationProperties.Name="订阅名称"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="订阅地址" FontSize="11" Foreground="{DynamicResource T_8EA4C0}" Margin="1,0,0,6"/>
+                                    <TextBox x:Name="SubUrlInput" Style="{StaticResource InputBox}" Height="42" Padding="11,9" FontSize="12.5" AutomationProperties.Name="订阅地址"/>
+                                </StackPanel>
+                                <Button x:Name="AddSubButton" Grid.Column="4" Content="获取并导入" Style="{StaticResource PrimaryButton}" Padding="16,10" FontSize="12" VerticalAlignment="Bottom"
+                                        Click="AddSubscription_Click" AutomationProperties.Name="获取并导入订阅"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="16" Padding="17,15" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,9">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="我的订阅" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock x:Name="SubCountText" Text="0 个订阅" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="10,3,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="RefreshAllButton" Content="全部刷新" Style="{StaticResource SecondaryButton}" Padding="12,7" FontSize="12" Margin="0,0,6,0"
+                                            Click="RefreshAll_Click" AutomationProperties.Name="刷新全部订阅"/>
+                                    <Button x:Name="RefreshSelectedButton" Content="刷新所选" Style="{StaticResource SecondaryButton}" Padding="12,7" FontSize="12" Margin="0,0,6,0"
+                                            Click="RefreshSelected_Click" AutomationProperties.Name="刷新所选订阅"/>
+                                    <Button x:Name="RemoveSelectedButton" Content="移除所选" Style="{StaticResource GhostButton}" Padding="12,7" FontSize="12" Foreground="{DynamicResource T_FFADB9}"
+                                            Background="{DynamicResource T_291C30}" Click="RemoveSelected_Click" AutomationProperties.Name="移除所选订阅"/>
+                                </StackPanel>
+                            </Grid>
+                            <Grid>
+                                <TextBlock x:Name="EmptySubsText" Text="还没有订阅。添加一个订阅地址，或使用下方的批量粘贴导入。" FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="3,16" TextWrapping="Wrap"/>
+                                <ListBox x:Name="SubscriptionsList" Height="150" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextBrush}"
+                                         ItemContainerStyle="{StaticResource SubscriptionItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         AutomationProperties.Name="订阅列表" SelectionChanged="SubscriptionsList_SelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding UrlDisplay}" FontFamily="{StaticResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding StatusText}" FontSize="10.5" Foreground="{DynamicResource T_6FE6D0}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding UpdatedText}" FontSize="10.5" Foreground="{DynamicResource T_7890AD}" VerticalAlignment="Top" Margin="12,1,0,0"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="16" Padding="17,15" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="批量粘贴导入" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="每行一条 tsubasa:// 节点链接，也可粘贴 Base64 包装的订阅内容。可直接导入现有节点库，无需保存订阅地址。" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,9" TextWrapping="Wrap"/>
+                            <TextBox x:Name="BatchInput" Style="{StaticResource MultilineInput}" Height="112" Padding="12,10" FontFamily="{StaticResource MonoFont}" FontSize="11.5"
+                                     AcceptsReturn="True" TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     AutomationProperties.Name="批量节点链接"/>
+                            <Grid Margin="0,10,0,0">
+                                <TextBlock x:Name="BatchHintText" Text="支持官方 tsubasa:// 与 tsubasa://import/v1/… 备份链接；无效链接会被跳过并计数。" FontSize="10.5" Foreground="{DynamicResource T_647D99}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,130,0"/>
+                                <Button x:Name="ImportBatchButton" Content="解析并导入" Style="{StaticResource PrimaryButton}" Padding="16,9" FontSize="12" HorizontalAlignment="Right"
+                                        Click="ImportBatch_Click" AutomationProperties.Name="解析并导入批量链接"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid Grid.Row="2" Margin="24,0,24,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText" Text="订阅刷新会保留节点本地设置，并同步新增、更新或移除的节点。" FontSize="11" Foreground="{DynamicResource T_818FA5}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"/>
+                <Button Grid.Column="1" Content="完成" Style="{StaticResource PrimaryButton}" Padding="25,11" MinWidth="96" Click="Close_Click" AutomationProperties.Name="完成订阅管理"/>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -1,0 +1,124 @@
+<Window x:Class="TsubasaDesk.App.NodeTestWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="节点检测 · Tsubasa Desk" Width="860" Height="650" MinWidth="760" MinHeight="560" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="False" Background="{DynamicResource BgBrush}" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <Style x:Key="TestItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,0,7"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border Background="{DynamicResource T_101D32}" BorderBrush="{DynamicResource T_233957}" BorderThickness="1" CornerRadius="12" Padding="14,11">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Border Background="{DynamicResource T_0B1425}" BorderBrush="{DynamicResource T_263B59}" BorderThickness="0">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="64"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="82"/>
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid Margin="24,0,14,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource T_1A354E}">
+                            <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE9D2;" FontSize="15" Foreground="{DynamicResource T_7CEAD7}"/>
+                        </Border>
+                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="节点检测" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource T_EEF6FF}"/>
+                            <TextBlock Text="逐个建立临时连接，测量延迟、丢包与出口 IP · 不修改系统代理" FontSize="11" Foreground="{DynamicResource T_8097B3}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource WindowButton}" Click="Close_Click"
+                            ToolTip="关闭节点检测" AutomationProperties.Name="关闭节点检测">
+                        <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE8BB;" FontSize="11"/>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" Margin="24,8,24,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Background="{DynamicResource T_101D32}" BorderBrush="{DynamicResource T_233739}" BorderThickness="1" CornerRadius="12" Padding="14,11" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock x:Name="SummaryText" Text="每个节点最多等待 12 秒完成握手，再读取延迟/丢包并查询出口 IP。" FontSize="11.5" Foreground="{DynamicResource T_BFD5EB}" TextWrapping="Wrap"/>
+                        <TextBlock Text="检测会临时启动独立核心；如果当前正在连接，服务端可能看到并发连接，请确认节点允许后再测试。停止或关闭窗口会取消当前检测并清理临时进程。" FontSize="10.5" Foreground="{DynamicResource T_7F96B2}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Background="{DynamicResource T_07101D}" BorderBrush="{DynamicResource T_213753}" BorderThickness="1" CornerRadius="14" Padding="10">
+                    <Grid>
+                        <TextBlock x:Name="EmptyText" Text="还没有可检测的节点。请先导入或手动配置节点。" FontSize="12" Foreground="{DynamicResource T_8097B3}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ListBox x:Name="ResultsList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextBrush}"
+                                 ItemContainerStyle="{StaticResource TestItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="节点检测结果">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="86"/>
+                                            <ColumnDefinition Width="76"/>
+                                            <ColumnDefinition Width="76"/>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="150"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_EAF3FD}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding StatusText}" FontSize="10.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="延迟" FontSize="10" Foreground="{DynamicResource T_7890AD}"/>
+                                            <TextBlock Text="{Binding LatencyText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_6FE6D0}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock Text="丢包" FontSize="10" Foreground="{DynamicResource T_7890AD}"/>
+                                            <TextBlock Text="{Binding LossText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource T_EAF3FD}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                            <TextBlock Text="耗时" FontSize="10" Foreground="{DynamicResource T_7890AD}"/>
+                                            <TextBlock Text="{Binding ElapsedText}" FontSize="12" Foreground="{DynamicResource T_BFD5EB}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <TextBlock Text="出口 IP" FontSize="10" Foreground="{DynamicResource T_7890AD}"/>
+                                            <TextBlock Text="{Binding ExitIpText}" FontFamily="{StaticResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource T_CDE2F4}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding ExitIpText}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <TextBlock Text="结果" FontSize="10" Foreground="{DynamicResource T_7890AD}"/>
+                                            <TextBlock Text="{Binding ResultText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource T_CDE2F4}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding ResultText}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Grid Grid.Row="2" Margin="24,0,24,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusText" Text="检测只在本机进行；出口 IP 查询会经临时隧道访问 api.ipify.org / ifconfig.me。" FontSize="11" Foreground="{DynamicResource T_818FA5}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="StopButton" Content="停止" Style="{StaticResource GhostButton}" Padding="14,9" FontSize="12" Margin="0,0,8,0" IsEnabled="False" Click="Stop_Click" AutomationProperties.Name="停止节点检测"/>
+                    <Button x:Name="StartButton" Content="开始检测" Style="{StaticResource PrimaryButton}" Padding="20,10" FontSize="12.5" Click="Start_Click" AutomationProperties.Name="开始检测节点"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

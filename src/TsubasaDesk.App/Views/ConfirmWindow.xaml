@@ -24,12 +24,12 @@
             <Border Background="{DynamicResource T_1B1A2E}" CornerRadius="12" BorderBrush="{DynamicResource T_2A3B56}" BorderThickness="1" Padding="12,10" Margin="0,17,0,0">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72E;" FontSize="12" Foreground="{DynamicResource T_61C9B9}" VerticalAlignment="Center"/>
-                    <TextBlock Text="此操作只影响本机节点库，无法在应用内撤销。" FontSize="11.5" Foreground="{DynamicResource T_8FA6C1}" Margin="8,0,0,0"/>
+                    <TextBlock x:Name="NoticeText" Text="此操作只影响本机节点库，无法在应用内撤销。" FontSize="11.5" Foreground="{DynamicResource T_8FA6C1}" Margin="8,0,0,0"/>
                 </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,23,0,0">
                 <Button Style="{StaticResource SecondaryButton}" Content="返回" Click="Cancel_Click" MinWidth="86" Margin="0,0,10,0"/>
-                <Button Style="{StaticResource DangerButton}" Click="Confirm_Click" MinWidth="120" AutomationProperties.Name="确认移除节点">
+                <Button x:Name="ConfirmButton" Style="{StaticResource DangerButton}" Click="Confirm_Click" MinWidth="120" AutomationProperties.Name="确认移除节点">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE74D;" FontSize="12" Margin="0,0,8,0"/>
                         <TextBlock x:Name="ConfirmText" Text="确认移除" FontWeight="Bold"/>

@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TsubasaDesk.Core</AssemblyName>
     <RootNamespace>TsubasaDesk.Core</RootNamespace>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Routing\routing-data.tsv.gz" LogicalName="TsubasaDesk.Core.Routing.routing-data.tsv.gz" />

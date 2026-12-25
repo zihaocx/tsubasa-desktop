@@ -178,6 +178,18 @@
                                 <TextBlock Text="一键诊断" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource GhostButton}" Click="NodeTest_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="逐个检测节点延迟、丢包与出口 IP" AutomationProperties.Name="节点检测">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE895;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>
+                                <TextBlock Text="节点检测" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource GhostButton}" Click="Subscriptions_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="添加订阅源、刷新节点，或批量粘贴多条链接" AutomationProperties.Name="订阅与批量导入">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE774;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>
+                                <TextBlock Text="订阅" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_B7CCE4}"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource GhostButton}" Click="Logs_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="查看运行与连接诊断日志" AutomationProperties.Name="运行日志">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE7C3;" FontSize="12" Foreground="{DynamicResource T_82CDE8}" Margin="0,0,6,0"/>
@@ -528,6 +540,22 @@
                                             </StackPanel>
                                         </Button>
                                     </UniformGrid>
+
+                                    <Button Style="{StaticResource SoftButton}" Click="BackupNode_Click" Margin="0,0,0,2" Padding="12,10" ToolTip="当前节点连续自动重连失败时，自动切换到所选备用节点" AutomationProperties.Name="设置备用节点">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Style="{StaticResource IconGlyph}" Text="&#xE72C;" FontSize="13" Foreground="{DynamicResource T_FFD180}"/>
+                                                <TextBlock Text="备用节点" FontSize="12" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding BackupNodeSummary}" FontSize="11.5" Foreground="{DynamicResource T_9DB8D4}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Grid.Column="2" Style="{StaticResource IconGlyph}" Text="&#xE76C;" FontSize="10" Foreground="{DynamicResource T_7B93AE}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                        </Grid>
+                                    </Button>
 
                                     <Border Height="1" Background="{DynamicResource T_1D2D46}" Margin="0,15,0,12"/>
                                     <Grid>

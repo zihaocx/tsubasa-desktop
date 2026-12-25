@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private LogsWindow? _logsWindow;
     private SettingsWindow? _settingsWindow;
     private DiagnosticsWindow? _diagnosticsWindow;
+    private SubscriptionWindow? _subscriptionWindow;
+    private NodeTestWindow? _nodeTestWindow;
     private readonly Forms.ContextMenuStrip _trayMenu;
     private readonly Forms.NotifyIcon _trayIcon;
     private readonly Drawing.Icon _trayIconImage;
@@ -391,6 +393,39 @@ public partial class MainWindow : Window
         _diagnosticsWindow = new DiagnosticsWindow(_vm, _settings) { Owner = this };
         _diagnosticsWindow.Closed += (_, _) => _diagnosticsWindow = null;
         _diagnosticsWindow.Show();
+    }
+
+    private void NodeTest_Click(object sender, RoutedEventArgs e)
+    {
+        if (_nodeTestWindow is not null)
+        {
+            if (_nodeTestWindow.WindowState == WindowState.Minimized) _nodeTestWindow.WindowState = WindowState.Normal;
+            _nodeTestWindow.Activate();
+            return;
+        }
+        _nodeTestWindow = new NodeTestWindow(_vm) { Owner = this };
+        _nodeTestWindow.Closed += (_, _) => _nodeTestWindow = null;
+        _nodeTestWindow.Show();
+    }
+
+    private void Subscriptions_Click(object sender, RoutedEventArgs e)
+    {
+        if (_subscriptionWindow is not null)
+        {
+            if (_subscriptionWindow.WindowState == WindowState.Minimized) _subscriptionWindow.WindowState = WindowState.Normal;
+            _subscriptionWindow.Activate();
+            return;
+        }
+        _subscriptionWindow = new SubscriptionWindow(_vm) { Owner = this };
+        _subscriptionWindow.Closed += (_, _) => _subscriptionWindow = null;
+        _subscriptionWindow.Show();
+    }
+
+    private void BackupNode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedProfile is null) return;
+        var dialog = new BackupNodeWindow(_vm) { Owner = this };
+        dialog.ShowDialog();
     }
 
     private async void ToggleConnection_Click(object sender, RoutedEventArgs e) => await _vm.ToggleConnectionAsync();

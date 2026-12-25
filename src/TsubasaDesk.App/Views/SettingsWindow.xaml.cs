@@ -39,6 +39,7 @@ public partial class SettingsWindow : Window
     private void LoadControls()
     {
         _ready = false;
+        InstalledAppText.Text = _viewModel is null ? "当前版本未知" : $"当前版本 v{_viewModel.AppVersion}";
         try
         {
             // The per-user Run entry is the source of truth for this switch.
@@ -542,6 +543,18 @@ public partial class SettingsWindow : Window
     }
 
     private void Done_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void OpenAppUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel is null)
+        {
+            ShowFeedback("当前窗口无法访问桌面程序更新服务。", true);
+            return;
+        }
+        var window = new AppUpdateWindow(_viewModel) { Owner = this };
+        window.ShowDialog();
+    }
+
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch (InvalidOperationException) { } }

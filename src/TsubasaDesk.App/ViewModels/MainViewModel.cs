@@ -29,7 +29,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private readonly DispatcherTimer _reconnectTimer;
     private readonly DispatcherTimer _healthTimer;
     private readonly TunnelHealthProbe _healthProbe = new();
+    private readonly SubscriptionClient _subscriptionClient = new();
     private readonly HealthFailureTracker _healthFailures = new();
+    private readonly HashSet<string> _failedFailoverIds = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
     private readonly string _appVersion;
     private TunnelProfile? _selected;
@@ -53,6 +55,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private string _reconnectReason = "";
     private DateTimeOffset _snapshotSince = DateTimeOffset.UtcNow;
     private DateTimeOffset _healthySince = DateTimeOffset.MinValue;
+    private bool _failoverSelection;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string, bool>? Notice;
@@ -61,6 +64,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public string DataDirectory { get; }
     public AppLog Log { get; }
     public EngineUpdateService EngineUpdates { get; }
+    public AppUpdateService AppUpdates { get; }
+    public NodeTestService NodeTests { get; }
+    public string AppVersion => _appVersion;
     public string AppVersionText { get; }
     public bool AutoSystemProxyEnabled
     {
@@ -122,6 +128,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         _appVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "unknown";
         AppVersionText = $"Tsubasa Desk {_appVersion}  ·  智能分流代理";
         Log.Info($"Tsubasa Desk {_appVersion} 启动；数据目录：{DataDirectory}");
+        AppUpdates = new AppUpdateService(AppContext.BaseDirectory, DataDirectory,
+            AppUpdateService.TryParseVersion(_appVersion, out var appVersionValue) ? appVersionValue : typeof(MainViewModel).Assembly.GetName().Version);
+        NodeTests = new NodeTestService(DataDirectory, Path.Combine(AppContext.BaseDirectory, "engine", "yamabiko.exe"));
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2.5));
+                AppUpdateService.CleanupTransientFiles(DataDirectory);
+            }
+            catch { }
+        });
         _systemProxy = SystemProxyManager.CreateForCurrentUser(DataDirectory, Log);
         if (_systemProxy.TryRecoverPending(out var recovered))
         {
@@ -157,6 +175,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 return;
             }
             _selected = value;
+            if (!_failoverSelection) _failedFailoverIds.Clear();
             if (!_suppressPersist && value is not null)
             {
                 try { _repository.Select(value.Id); }
@@ -393,6 +412,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             if (_engine.IsActive)
             {
                 _userWantsConnected = false;
+                _failedFailoverIds.Clear();
                 _reconnectTimer.Stop();
                 _reconnectAttempt = 0;
                 _autoRetryExhausted = false;
@@ -411,6 +431,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             if (SelectedProfile is null) return;
             _userWantsConnected = true;
+            _failedFailoverIds.Clear();
             _reconnectAttempt = 0;
             _autoRetryExhausted = false;
             _reconnectAgain = false;
@@ -431,6 +452,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             {
                 _activeProfileId = null;
                 _userWantsConnected = false;
+                _failedFailoverIds.Clear();
                 _reconnectTimer.Stop();
                 PollEngine();
                 Log.Error($"无法启动连接：{ex.Message}");
@@ -438,6 +460,88 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
         }
         finally { _connectionGate.Release(); }
+    }
+
+    public string BackupNodeSummary
+    {
+        get
+        {
+            if (_selected is null) return "自动切换：未设置";
+            var backup = _repository.ResolveBackup(_selected.Id);
+            return backup is null ? "自动切换：未设置" : $"自动切换：{backup.Name}";
+        }
+    }
+
+    public string? SelectedBackupId => _selected is null ? null : _repository.GetBackupId(_selected.Id);
+
+    public bool SetSelectedBackup(string? backupId)
+    {
+        if (_selected is null) return false;
+        try
+        {
+            var clean = string.IsNullOrWhiteSpace(backupId) ? null : backupId;
+            if (clean is not null && clean == _selected.Id) return false;
+            var backupName = clean is null ? null : Profiles.FirstOrDefault(p => p.Id == clean)?.Name;
+            if (clean is not null && backupName is null) return false;
+            if (!_repository.SetBackup(_selected.Id, clean)) return false;
+            _failedFailoverIds.Clear();
+            if (clean is null) Log.Info($"已关闭节点「{_selected.Name}」的自动故障切换。");
+            else Log.Info($"已为节点「{_selected.Name}」设置备用节点「{backupName}」；连续自动重连失败后切换。");
+            OnPropertyChanged(nameof(BackupNodeSummary));
+            OnPropertyChanged(string.Empty);
+            Notice?.Invoke(clean is null ? "已关闭自动切换备用节点。" : $"已设置备用节点「{backupName}」。", false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ReportStorageFailure("保存备用节点设置", ex);
+            return false;
+        }
+    }
+
+    public IReadOnlyList<NodeSubscription> Subscriptions => _repository.Subscriptions;
+
+    public ProfileBatchImportResult ImportBatchText(string text)
+    {
+        var parsed = SubscriptionParser.Parse(text);
+        var result = _repository.ImportMany(parsed.Profiles);
+        Reload(_repository.State.SelectedId);
+        var warning = parsed.Warnings.Count > 0 ? $"，跳过 {parsed.Warnings.Count} 条无法识别的链接" : "";
+        Log.Info($"批量导入完成：新增 {result.Added} 个节点，更新 {result.Updated} 个{warning}。");
+        return result;
+    }
+
+    public async Task<SubscriptionSyncResult> AddSubscriptionAsync(string name, string url,
+        CancellationToken cancellationToken = default)
+    {
+        var parsed = await _subscriptionClient.FetchAsync(url, cancellationToken);
+        var actualName = string.IsNullOrWhiteSpace(name) ? new Uri(url.Trim()).Host : name.Trim();
+        var result = _repository.SyncSubscription(null, actualName, url.Trim(), parsed.Profiles, DateTimeOffset.Now);
+        Reload(_repository.State.SelectedId);
+        Log.Info($"订阅「{actualName}」导入完成：新增 {result.Added} 个节点，更新 {result.Updated} 个，移除 {result.Removed} 个。");
+        return result;
+    }
+
+    public async Task<SubscriptionSyncResult> RefreshSubscriptionAsync(NodeSubscription subscription,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        var parsed = await _subscriptionClient.FetchAsync(subscription.Url, cancellationToken);
+        var result = _repository.SyncSubscription(subscription.Id, subscription.Name, subscription.Url,
+            parsed.Profiles, DateTimeOffset.Now);
+        Reload(_repository.State.SelectedId);
+        Log.Info($"订阅「{subscription.Name}」刷新完成：新增 {result.Added} 个节点，更新 {result.Updated} 个，移除 {result.Removed} 个。");
+        return result;
+    }
+
+    public bool RemoveSubscription(string subscriptionId, out string removedName)
+    {
+        var record = _repository.Subscriptions.FirstOrDefault(s => s.Id == subscriptionId);
+        removedName = record?.Name ?? "";
+        if (record is null || !_repository.RemoveSubscription(subscriptionId, removeProfiles: true)) return false;
+        Reload(_repository.State.SelectedId);
+        Log.Info($"订阅「{removedName}」已移除，其导入的节点也已从本机删除。");
+        return true;
     }
 
     public bool AutoReconnectEnabled => _autoReconnectEnabled;
@@ -476,6 +580,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         if (_disposeStarted || !_autoReconnectEnabled || !_userWantsConnected) return;
         if (_snapshot.Phase == EnginePhase.Stopping) return;
         _autoRetryExhausted = false;
+        _failedFailoverIds.Clear();
         _reconnectAttempt = 0;
         _healthFailures.Reset();
         _healthySince = DateTimeOffset.MinValue;
@@ -516,10 +621,39 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private void ExhaustAutoReconnect()
     {
         if (_autoRetryExhausted) return;
+        if (TryFailoverToBackup()) return;
         _autoRetryExhausted = true;
         _reconnectTimer.Stop();
         Log.Error($"自动重连本轮已尝试 {_reconnectAttempt} 次仍失败，暂停重试；网络恢复或手动重新连接时会再次尝试。");
         Notice?.Invoke("自动重连暂未成功，已暂停重试；请检查网络或节点后手动重新连接。", true);
+    }
+
+    private bool TryFailoverToBackup()
+    {
+        if (_selected is null) return false;
+        _failedFailoverIds.Add(_selected.Id);
+        var backup = _repository.ResolveBackup(_selected.Id, _failedFailoverIds);
+        if (backup is null) return false;
+        var failedName = _selected.Name;
+        var target = Profiles.FirstOrDefault(p => p.Id == backup.Id);
+        if (target is null) return false;
+        try
+        {
+            _failoverSelection = true;
+            SelectedProfile = target;
+        }
+        finally { _failoverSelection = false; }
+        if (SelectedProfile?.Id != backup.Id) return false;
+        _reconnectTimer.Stop();
+        _autoRetryExhausted = false;
+        _reconnectAttempt = 0;
+        _reconnectAgain = false;
+        _healthFailures.Reset();
+        _healthySince = DateTimeOffset.MinValue;
+        Log.Warn($"节点「{failedName}」自动重连失败，切换到备用节点「{backup.Name}」继续自动重连。");
+        Notice?.Invoke($"「{failedName}」暂时无法连接，已自动切换到备用节点「{backup.Name}」。", false);
+        RequestAutoReconnect("自动切换到备用节点", TimeSpan.Zero);
+        return true;
     }
 
     private async void OnReconnectTimerTick(object? sender, EventArgs e)
@@ -629,6 +763,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 Log.Info("隧道已稳定运行 30 秒，自动重连计数已重置。");
             }
             _autoRetryExhausted = false;
+            _failedFailoverIds.Clear();
         }
 
         _healthProbeRunning = true;
@@ -1181,6 +1316,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         {
             _connectionGate.Release();
             EngineUpdates.Dispose();
+            AppUpdates.Dispose();
+            _subscriptionClient.Dispose();
         }
     }
 
