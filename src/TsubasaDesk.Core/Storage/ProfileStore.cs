@@ -82,6 +82,9 @@ public sealed class ProfileStore
                 p.Servers ??= [];
                 p.Dns ??= [];
                 if (string.IsNullOrWhiteSpace(p.Id)) p.Id = Guid.NewGuid().ToString();
+                p.ApplyTransportCompatibility();
+                p.ServerCore ??= "";
+                if (p.ServerPorts is < 0 or > 64) p.ServerPorts = 0;
             }
             state.BackupNodes = state.BackupNodes is null
                 ? new Dictionary<string, string>(StringComparer.Ordinal)

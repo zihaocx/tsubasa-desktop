@@ -93,7 +93,11 @@ public static class LinkCodec
     {
         var errors = Validate(profile);
         if (errors.Count > 0) throw new LinkFormatException(errors[0]);
-        var json = JsonSerializer.Serialize(profile, JsonOptions);
+        // Private links are also an import/export format. Emit the migrated
+        // transport/look pair so another install sees the same UDP/QUIC node.
+        var normalized = profile.Clone();
+        normalized.ApplyTransportCompatibility();
+        var json = JsonSerializer.Serialize(normalized, JsonOptions);
         var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         return ImportPrefix + payload;
     }
@@ -122,10 +126,13 @@ public static class LinkCodec
                     errors.Add($"服务器地址「{s}」的端口必须在 1–65535 之间。");
             }
         }
-        var transport = p.Transport?.Trim().ToLowerInvariant() ?? "";
-        if (transport is not ("udp" or "tcp"))
-            errors.Add($"当前版本仅支持 UDP 或 TCP 传输，链接中为「{p.Transport}」。");
-        var look = p.Look?.Trim().ToLowerInvariant() ?? "";
+        // Yamabiko 312.25 removed the old tcp/auto transports and reads them as udp.
+        var transport = TunnelProfile.NormalizeTransport(p.Transport);
+        var look = TunnelProfile.NormalizeLook(p.Look, p.Transport, transport);
+        if (transport is "faketcp" or "faketcp-auto")
+            errors.Add($"当前版本仅支持 UDP；transport={transport} 需要 WinDivert 驱动与管理员权限，暂不支持（计划 v1.0 提供）。");
+        else if (transport != "udp")
+            errors.Add($"当前版本仅支持 UDP 传输，链接中为「{p.Transport}」。");
         if (look is not ("" or "quic" or "tls"))
             errors.Add($"流量伪装类型仅支持 quic 或 tls，链接中为「{p.Look}」。");
         var sni = p.Sni?.Trim() ?? "";
@@ -134,11 +141,18 @@ public static class LinkCodec
         if (look.Length > 0)
         {
             if (sni.Length == 0) errors.Add($"使用 {look.ToUpperInvariant()} 流量伪装时必须提供服务器名称（sni）。");
-            var expectedTransport = look == "quic" ? "udp" : look == "tls" ? "tcp" : "";
-            if (expectedTransport.Length > 0 && transport != expectedTransport)
-                errors.Add($"look={look} 只能搭配 {expectedTransport} 传输。");
+            if (look == "quic" && transport is not ("udp" or "faketcp-auto"))
+                errors.Add("look=quic 只能搭配 udp 或 faketcp-auto 传输。");
+            if (look == "tls")
+            {
+                if (transport != "faketcp")
+                    errors.Add("look=tls 仅适用于 fake-TCP（需要 WinDivert 与管理员权限），当前版本仅支持 UDP，暂不支持（计划 v1.0 提供）。");
+            }
             if (p.Obfs) errors.Add("流量伪装与 TLS 混淆不能同时启用，请使用节点链接提供的配置。");
         }
+        if (p.ServerPorts is < 0 or > 64) errors.Add("服务端连续端口数 serverPorts 必须在 0–64 之间。");
+        if ((p.ServerCore ?? "").Length > 64 || (p.ServerCore ?? "").Any(c => char.IsControl(c)))
+            errors.Add("服务端核心版本字段 serverCore 格式无效。");
         if (p.FecGen is < 0 or > 255) errors.Add("FEC 分组大小必须在 0–255 之间。");
         if (p.FecMin < 0 || p.FecMin > p.FecGen) errors.Add("FEC 最小冗余不能小于 0 或大于分组大小。");
         if (double.IsNaN(p.FecTarget) || double.IsInfinity(p.FecTarget) || p.FecTarget < 0 || p.FecTarget >= 1)
@@ -214,7 +228,9 @@ public static class LinkCodec
             ObfsPrefix = OptString(r, "obfsPrefix", "none"),
             Transport = OptString(r, "transport", "udp"),
             Look = OptString(r, "look", ""),
-            Sni = OptString(r, "sni", ""),
+            Sni = FirstNonEmpty(OptString(r, "sni", ""), OptString(r, "lookName", "")),
+            ServerCore = OptString(r, "serverCore", "").Trim(),
+            ServerPorts = OptInt(r, "serverPorts", 0),
             WireMtu = OptInt(r, "wireMtu", 1452),
             TunMtu = OptInt(r, "tunMtu", 1380),
             TunAddr = OptString(r, "tunAddr", "10.9.0.2/24"),
@@ -243,6 +259,7 @@ public static class LinkCodec
             var rawVersion = version.ValueKind == JsonValueKind.Number ? version.GetRawText() : version.GetString();
             if (rawVersion != "1") throw new LinkFormatException($"暂不支持此链接的协议版本（v{rawVersion}）。");
         }
+        p.ApplyTransportCompatibility();
         return p;
     }
 
@@ -352,20 +369,27 @@ public static class LinkCodec
             if (string.IsNullOrWhiteSpace(name)) name = server;
 
             var query = ParseQuery(uri.Query);
-            var transport = QueryValue(query, "transport").ToLowerInvariant();
+            var transport = QueryValue(query, "transport").Trim().ToLowerInvariant();
             if (transport.Length == 0) transport = "udp";
-            if (transport is not ("udp" or "tcp"))
+            var look = QueryValue(query, "look").Trim().ToLowerInvariant();
+            // 312.25 reads the removed TCP channel as UDP. Its TLS look was
+            // upgraded to the QUIC look on UDP by the official parser.
+            if (transport == "tcp")
             {
-                if (transport is "faketcp" or "faketcp-auto")
-                    throw new LinkFormatException($"该节点使用 {transport} 传输，需要 WinDivert 驱动，当前 Windows 客户端暂不支持。");
+                transport = "udp";
+                if (look == "tls") look = "quic";
+            }
+            if (transport is not ("udp" or "faketcp" or "faketcp-auto"))
+            {
                 throw new LinkFormatException($"官方节点链接的 transport 参数无效：「{transport}」。");
             }
+            if (transport is "faketcp" or "faketcp-auto")
+                throw new LinkFormatException($"该节点使用 {transport} 传输，需要 WinDivert 驱动与管理员权限，当前版本暂不支持（计划 v1.0 提供）。");
 
             var obfs = QueryValue(query, "obfs").ToLowerInvariant();
             if (obfs is not ("" or "none" or "tls"))
                 throw new LinkFormatException($"官方节点链接的 obfs 参数无效：「{obfs}」，仅支持 tls 或 none。");
 
-            var look = QueryValue(query, "look").ToLowerInvariant();
             if (look is not ("" or "quic" or "tls"))
                 throw new LinkFormatException($"官方节点链接的 look 参数无效：「{look}」，仅支持 quic 或 tls。");
 
@@ -382,11 +406,14 @@ public static class LinkCodec
                 Obfs = obfs == "tls",
                 ObfsPrefix = obfs == "tls" ? "tls" : "none",
                 Look = look,
-                Sni = QueryValue(query, "sni").Trim()
+                Sni = look.Length == 0 ? "" : QueryValue(query, "sni").Trim()
             };
 
             var address = QueryValue(query, "ip").Trim();
             if (address.Length > 0) profile.TunAddr = ParseOfficialTunnelAddress(address);
+            var extraAddresses = QueryValue(query, "also").Trim();
+            if (extraAddresses.Length > 0)
+                ValidateAlsoEndpoints(extraAddresses, uri.Port);
 
             var errors = Validate(profile);
             if (errors.Count > 0) throw new LinkFormatException(errors[0]);
@@ -427,6 +454,69 @@ public static class LinkCodec
             i += 2;
         }
         return Uri.UnescapeDataString(wire);
+    }
+
+    private static string FirstNonEmpty(string first, string second) =>
+        (string.IsNullOrWhiteSpace(first) ? second : first).Trim();
+
+    /// <summary>
+    /// Yamabiko's SOCKS mode accepts only the legacy exits/server model and
+    /// cannot attach extra paths to a node. Keep official also= links importable
+    /// through their primary address, but reject malformed extra paths exactly
+    /// as the 312.25 parser does instead of storing endpoints that would never
+    /// be dialled.
+    /// </summary>
+    private static void ValidateAlsoEndpoints(string raw, int defaultPort)
+    {
+        var items = raw.Split(',', StringSplitOptions.TrimEntries);
+        foreach (var item in items)
+            _ = ParseAlsoEndpoint(item, defaultPort);
+    }
+
+    private static string ParseAlsoEndpoint(string raw, int defaultPort)
+    {
+        var value = raw.Trim();
+        if (value.Length == 0) throw new LinkFormatException("also 参数包含空地址。");
+        string host;
+        var port = defaultPort;
+        if (value.StartsWith('['))
+        {
+            var close = value.IndexOf(']');
+            if (close <= 1) throw new LinkFormatException($"also 地址「{value}」格式不正确。");
+            host = value[1..close];
+            var rest = value[(close + 1)..];
+            if (rest.Length > 0 &&
+                (!rest.StartsWith(':') || !int.TryParse(rest[1..], NumberStyles.None, CultureInfo.InvariantCulture, out port)))
+                throw new LinkFormatException($"also 地址「{value}」的端口无效。");
+            if (!IPAddress.TryParse(host, out var bracketed) || bracketed.AddressFamily != AddressFamily.InterNetworkV6)
+                throw new LinkFormatException($"also 地址「{value}」不是有效的 IPv6 地址。");
+        }
+        else
+        {
+            var colons = value.Count(c => c == ':');
+            if (colons == 1)
+            {
+                var colon = value.IndexOf(':');
+                host = value[..colon];
+                if (!int.TryParse(value[(colon + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out port))
+                    throw new LinkFormatException($"also 地址「{value}」的端口无效。");
+                if (!IPAddress.TryParse(host, out var ipv4) || ipv4.AddressFamily != AddressFamily.InterNetwork)
+                    throw new LinkFormatException($"also 地址「{value}」必须是 IP 地址或 IP:端口。");
+            }
+            else
+            {
+                host = value;
+                if (colons > 1)
+                {
+                    if (!IPAddress.TryParse(host, out var ipv6) || ipv6.AddressFamily != AddressFamily.InterNetworkV6)
+                        throw new LinkFormatException($"also 地址「{value}」格式不正确（IPv6 可写成 [地址]:端口）。");
+                }
+                else if (!IPAddress.TryParse(host, out var ipv4) || ipv4.AddressFamily != AddressFamily.InterNetwork)
+                    throw new LinkFormatException($"also 地址「{value}」必须是 IP 地址或 IP:端口。");
+            }
+        }
+        if (port is < 1 or > 65535) throw new LinkFormatException($"also 地址「{value}」的端口无效。");
+        return host.Contains(':') ? $"[{host}]:{port}" : $"{host}:{port}";
     }
 
     private static string ParseOfficialTunnelAddress(string raw)

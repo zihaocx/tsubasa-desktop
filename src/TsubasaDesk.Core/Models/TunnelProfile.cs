@@ -26,6 +26,10 @@ public sealed class TunnelProfile
     public string Look { get; set; } = "";
     /// <summary>Server name carried by an official node's sni= parameter.</summary>
     public string Sni { get; set; } = "";
+    /// <summary>Server core version advertised by newer Android / one-click links (e.g. 312.25).</summary>
+    public string ServerCore { get; set; } = "";
+    /// <summary>Number of consecutive server UDP ports for port hopping; 0 means unknown/off. Core discovers it.</summary>
+    public int ServerPorts { get; set; }
     public int WireMtu { get; set; } = 1452;
     public int TunMtu { get; set; } = 1380;
     public string TunAddr { get; set; } = "10.9.0.2/24";
@@ -76,6 +80,7 @@ public sealed class TunnelProfile
     [JsonIgnore] public string PathsText => $"{Paths} 路";
     [JsonIgnore] public string FecDetailText => Fec ? $"Gen {FecGen} · {Paths} 路" : "未启用";
     [JsonIgnore] public string MtuText => $"{TunMtu} / {WireMtu}";
+    [JsonIgnore] public string ServerCoreText => string.IsNullOrWhiteSpace(ServerCore) ? "" : $"服务端核心 {ServerCore}";
     [JsonIgnore] public string Initials => BuildInitials(Name);
     [JsonIgnore] public int AvatarIndex => (StableHash(string.IsNullOrWhiteSpace(Name) ? Id : Name) & 0x7fffffff) % 6;
 
@@ -98,6 +103,8 @@ public sealed class TunnelProfile
             Transport = Transport,
             Look = Look,
             Sni = Sni,
+            ServerCore = ServerCore,
+            ServerPorts = ServerPorts,
             WireMtu = WireMtu,
             TunMtu = TunMtu,
             TunAddr = TunAddr,
@@ -113,6 +120,38 @@ public sealed class TunnelProfile
             BypassMainland = BypassMainland,
             RoutingMode = RoutingMode
         };
+    }
+
+    /// <summary>
+    /// Yamabiko 312.25 removed its old TCP transport: tcp/auto are read as udp.
+    /// This client mirrors that compatibility rule when loading old links/vaults.
+    /// </summary>
+    public static string NormalizeTransport(string? value)
+    {
+        var transport = (value ?? "").Trim().ToLowerInvariant();
+        return transport is "" or "tcp" or "auto" ? "udp" : transport;
+    }
+
+    /// <summary>
+    /// The old TCP channel carried the TLS look. Yamabiko 312.25 reads that
+    /// channel as UDP and upgrades its TLS look to QUIC (see subscribe.ParseURI
+    /// and configLook in the upstream sources).
+    /// </summary>
+    public static string NormalizeLook(string? value, string? originalTransport, string normalizedTransport)
+    {
+        var look = (value ?? "").Trim().ToLowerInvariant();
+        var transport = (originalTransport ?? "").Trim().ToLowerInvariant();
+        return look == "tls" && transport is "tcp" or "auto" && normalizedTransport == "udp"
+            ? "quic"
+            : look;
+    }
+
+    /// <summary>Migrates a profile saved or shared by the pre-312.25 client in place.</summary>
+    public void ApplyTransportCompatibility()
+    {
+        var original = Transport;
+        Transport = NormalizeTransport(original);
+        Look = NormalizeLook(Look, original, Transport);
     }
 
     private static string BuildInitials(string name)

@@ -1,6 +1,6 @@
 The commands in this archive are built from the following, each under its own licence.
 
-==== The Go standard library and runtime, go1.27.3
+==== The Go standard library and runtime, go1.27.5
 
 Copyright 2009 The Go Authors.
 

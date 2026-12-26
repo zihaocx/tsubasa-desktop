@@ -27,7 +27,9 @@ public static class YamabikoConfigBuilder
         }
         sb.AppendLine("]");
         sb.Append("active = \"").Append(aliases[0]).AppendLine("\"");
-        var transport = p.Transport?.Trim().ToLowerInvariant() == "tcp" ? "tcp" : "udp";
+        // 312.25 removed tcp/auto; older saved profiles and links normalize to udp.
+        var transport = TunnelProfile.NormalizeTransport(p.Transport);
+        if (transport is not ("udp" or "faketcp" or "faketcp-auto")) transport = "udp";
         sb.Append("transport = \"").Append(transport).AppendLine("\"");
         sb.Append("tun-addr = \"").Append(Escape((p.TunAddr ?? "").Trim())).AppendLine("\"");
         sb.Append("paths = ").Append(p.Paths.ToString(ci)).AppendLine();
@@ -42,17 +44,17 @@ public static class YamabikoConfigBuilder
         sb.Append("control = \"127.0.0.1:").Append(controlPort.ToString(ci)).AppendLine("\"");
 
         // Official links select either a QUIC look on UDP or a TLS look on
-        // TCP. The look takes the obfuscation's place. A normal TCP node may
-        // instead carry a real TLS stream with tcp-sni and no look.
+        // fake-TCP (312.25). The look takes the obfuscation's place.
         var look = p.Look.Trim().ToLowerInvariant();
-        if (look.Length > 0)
+        // Pre-312 configurations used the TCP channel's TLS look. Yamabiko
+        // 312.25 reads that channel as UDP and upgrades the look to QUIC.
+        if (look == "tls" && transport == "udp") look = "quic";
+        var lookSupported = look == "quic" ? transport is "udp" or "faketcp-auto"
+            : look == "tls" && transport == "faketcp";
+        if (lookSupported)
         {
             sb.Append("look = \"").Append(look).AppendLine("\"");
             sb.Append("look-name = \"").Append(Escape(p.Sni.Trim())).AppendLine("\"");
-        }
-        else if (transport == "tcp" && !string.IsNullOrWhiteSpace(p.Sni))
-        {
-            sb.Append("tcp-sni = \"").Append(Escape(p.Sni.Trim())).AppendLine("\"");
         }
         sb.AppendLine();
         sb.AppendLine("[fec]");

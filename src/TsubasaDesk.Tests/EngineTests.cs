@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.RegularExpressions;
 using TsubasaDesk.Core.Engine;
 using TsubasaDesk.Core.Networking;
@@ -37,7 +38,7 @@ public sealed class EngineTests
             Assert.True(engine.IsActive);
             var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
             Assert.True(running.Phase == EnginePhase.Running, $"Expected running engine, got {running.Phase}: {running.Error}");
-            Assert.Equal("310.34", running.ControlVersion);
+            Assert.Equal("312.25", running.ControlVersion);
             Assert.Matches(new Regex(@"^127\.0\.0\.1:\d+$"), running.ProxyAddress);
             Assert.False(running.Secured, "A discarded endpoint must never be reported as a protected tunnel.");
             Assert.False(running.SmartRouting);
@@ -172,13 +173,78 @@ public sealed class EngineTests
             await engine.StartAsync(profile);
             var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
             Assert.True(running.Phase == EnginePhase.Running, $"{running.Phase}: {running.Error}");
-            Assert.Equal("310.34", running.ControlVersion);
+            Assert.Equal("312.25", running.ControlVersion);
             Assert.False(running.Secured);
             var generated = await File.ReadAllTextAsync(configPath);
             // The engine rewrites defaults and tunnel ports in place. Acceptance by
             // the real binary is the contract here; exact serialization is covered
             // by YamabikoConfigBuilderTests. The secret must still never hit disk.
             Assert.DoesNotContain(profile.Password, generated);
+        }
+        finally
+        {
+            await engine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Bundled_engine_accepts_a_one_click_json_link_with_look_name()
+    {
+        using var dir = new TemporaryDirectory("engine-one-click-quic");
+        var runtime = Path.Combine(dir.Path, "runtime");
+        await using var engine = new YamabikoEngine(BundledEngine, runtime);
+        var json = """
+            {"v":1,"name":"One-click QUIC","password":"ephemeral-test-only","servers":["127.0.0.1:9"],"transport":"udp","obfs":false,"obfsPrefix":"none","look":"quic","lookName":"www.example.org","serverCore":"312.25","serverPorts":8,"calibrate":false}
+            """;
+        var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var profile = LinkCodec.Decode(LinkCodec.ImportPrefix + payload);
+        profile.BypassMainland = false;
+        var configPath = Path.Combine(runtime, "yamabiko.toml");
+        try
+        {
+            await engine.StartAsync(profile);
+            var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
+            Assert.True(running.Phase == EnginePhase.Running, $"{running.Phase}: {running.Error}");
+            Assert.Equal("312.25", running.ControlVersion);
+            var generated = await File.ReadAllTextAsync(configPath);
+            Assert.Matches("transport\\s*=\\s*\"udp\"", generated);
+            Assert.Matches("look\\s*=\\s*\"quic\"", generated);
+            Assert.Matches("look-name\\s*=\\s*\"www\\.example\\.org\"", generated);
+            Assert.DoesNotContain("tcp-sni", generated);
+        }
+        finally
+        {
+            await engine.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Bundled_engine_accepts_a_legacy_tcp_tls_link_after_migration()
+    {
+        using var dir = new TemporaryDirectory("engine-legacy-tcp-tls");
+        var runtime = Path.Combine(dir.Path, "runtime");
+        await using var engine = new YamabikoEngine(BundledEngine, runtime);
+        var profile = LinkCodec.Decode(
+            "tsubasa://ephemeral-test-only@203.0.113.10:443?transport=tcp&look=tls&sni=www.example.org&ip=10.9.0.42%2F24#Legacy%20TCP");
+        Assert.Equal("udp", profile.Transport);
+        Assert.Equal("quic", profile.Look);
+        // Keep the migrated transport/look fields, but never contact a real node.
+        profile.Servers = ["127.0.0.1:9"];
+        profile.Calibrate = false;
+        profile.BypassMainland = false;
+        var configPath = Path.Combine(runtime, "yamabiko.toml");
+        try
+        {
+            await engine.StartAsync(profile);
+            var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
+            Assert.True(running.Phase == EnginePhase.Running, $"{running.Phase}: {running.Error}");
+            Assert.Equal("312.25", running.ControlVersion);
+            var generated = await File.ReadAllTextAsync(configPath);
+            Assert.Matches("transport\\s*=\\s*\"udp\"", generated);
+            Assert.Matches("look\\s*=\\s*\"quic\"", generated);
+            Assert.Matches("look-name\\s*=\\s*\"www\\.example\\.org\"", generated);
+            Assert.DoesNotMatch("transport\\s*=\\s*\"tcp\"", generated);
+            Assert.DoesNotContain("tcp-sni", generated);
         }
         finally
         {
@@ -237,7 +303,7 @@ public sealed class EngineTests
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(0, process.ExitCode);
-        Assert.Contains("310.34", stdout + stderr);
+        Assert.Contains("312.25", stdout + stderr);
     }
 
     private static async Task<EngineSnapshot> WaitForAsync(YamabikoEngine engine, Func<EngineSnapshot, bool> predicate)

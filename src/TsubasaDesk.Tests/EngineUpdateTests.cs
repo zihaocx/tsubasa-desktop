@@ -293,7 +293,7 @@ public sealed class EngineUpdateTests
     public async Task Real_bundled_binary_probe_reads_version_without_starting_a_tunnel()
     {
         var bundled = Path.Combine(AppContext.BaseDirectory, "engine", "yamabiko.exe");
-        Assert.Equal("310.34", (await EngineUpdateService.ProbeExecutableAsync(bundled))!.Canonical);
+        Assert.Equal("312.25", (await EngineUpdateService.ProbeExecutableAsync(bundled))!.Canonical);
         Assert.Null(await EngineUpdateService.ProbeExecutableAsync(bundled + ".missing"));
     }
 

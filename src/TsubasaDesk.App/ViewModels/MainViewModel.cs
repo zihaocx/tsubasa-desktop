@@ -962,7 +962,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public Visibility ConnectVisibility => IsActive && _snapshot.Phase != EnginePhase.Faulted ? Visibility.Visible : Visibility.Collapsed;
     public Visibility IdleConnectVisibility => IsActive && _snapshot.Phase != EnginePhase.Faulted ? Visibility.Collapsed : Visibility.Visible;
     public string NodeCountText => Profiles.Count == 1 ? "1 个节点" : $"{Profiles.Count} 个节点";
-    public string DetailSummary => SelectedProfile is null ? "" : SelectedProfile.ServerCountText + " · 本地代理";
+    public string DetailSummary
+    {
+        get
+        {
+            if (SelectedProfile is not { } profile) return "";
+            var summary = profile.ServerCountText;
+            if (profile.ServerPorts > 0) summary += $" · 端口组 {profile.ServerPorts}";
+            if (!string.IsNullOrWhiteSpace(profile.ServerCore)) summary += $" · 服务端 {profile.ServerCore}";
+            return summary + " · 本地代理";
+        }
+    }
     public bool IsActive => _snapshot.Phase is EnginePhase.Starting or EnginePhase.Running or EnginePhase.Stopping;
     public string ConnectLabel => _snapshot.Phase == EnginePhase.Stopping ? (_switching ? "正在切换…" : "正在断开…") : _snapshot.Phase == EnginePhase.Starting ? "取消连接" : "断开连接";
     public string IdleConnectLabel => _snapshot.Phase == EnginePhase.Starting ? (_switching ? "正在切换…" : "正在连接…") : "连接节点";
@@ -1356,10 +1366,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             ? $"流量伪装 {profile.Look.ToUpperInvariant()}"
             : profile.Obfs ? "TLS 混淆 开启" : "混淆 关闭";
         var fec = profile.Fec ? $"开启(Gen={profile.FecGen}, Min={profile.FecMin})" : "关闭";
-        return $"传输 {profile.Transport.ToUpperInvariant()}, {protection}, FEC {fec}, HARQ {(profile.Harq ? "开启" : "关闭")}, " +
+        return $"传输 {TunnelProfile.NormalizeTransport(profile.Transport).ToUpperInvariant()}, {protection}, FEC {fec}, HARQ {(profile.Harq ? "开启" : "关闭")}, " +
                $"并发路径 {profile.Paths}, WireMtu {profile.WireMtu}, TunMtu {profile.TunMtu}, " +
                $"屏蔽 IPv6 {(profile.BlockIPv6 ? "是" : "否")}, keepalive {profile.KeepaliveSeconds}s, " +
-               $"自动系统代理 {(profile.AutoSystemProxy ? "开启" : "关闭")}, 分流模式 {RoutingModeLabel(profile.EffectiveRoutingMode)}, 出口数 {profile.Servers.Count}";
+               $"自动系统代理 {(profile.AutoSystemProxy ? "开启" : "关闭")}, 分流模式 {RoutingModeLabel(profile.EffectiveRoutingMode)}, 出口数 {profile.Servers.Count}, " +
+               $"服务端核心 {(string.IsNullOrWhiteSpace(profile.ServerCore) ? "未知" : profile.ServerCore)}, 服务端连续端口 {(profile.ServerPorts > 0 ? $"{profile.ServerPorts} 个" : "未提供")}";
     }
 
     private static string RoutingModeLabel(ProfileRoutingMode mode) => mode switch

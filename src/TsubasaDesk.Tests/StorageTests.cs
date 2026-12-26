@@ -26,6 +26,8 @@ public sealed class ProfileStoreTests
         var protector = new FakeProtector();
         var store = new ProfileStore(Path.Combine(dir.Path, "nested", "vault"), protector);
         var profile = TestProfiles.Valid();
+        profile.ServerCore = "312.25";
+        profile.ServerPorts = 8;
         var state = new ProfileState { Profiles = [profile], SelectedId = profile.Id };
 
         store.Save(state);
@@ -39,8 +41,31 @@ public sealed class ProfileStoreTests
         Assert.Equal(profile.Paths, restored.Paths);
         Assert.Equal(profile.HopSeconds, restored.HopSeconds);
         Assert.Equal(profile.Dns, restored.Dns);
+        Assert.Equal("312.25", restored.ServerCore);
+        Assert.Equal(8, restored.ServerPorts);
         Assert.True(File.Exists(store.FilePath));
         Assert.Equal(new string?[] { "profiles.dat" }, Directory.GetFiles(store.DirectoryPath).Select(f => Path.GetFileName(f)).ToArray());
+    }
+
+    [Fact]
+    public void Load_migrates_a_legacy_tcp_tls_look_to_udp_quic()
+    {
+        using var dir = new TemporaryDirectory();
+        var store = new ProfileStore(dir.Path, new FakeProtector());
+        var legacy = TestProfiles.Valid();
+        legacy.Transport = "tcp";
+        legacy.Look = "tls";
+        legacy.Sni = "www.example.org";
+        legacy.Obfs = false;
+        legacy.ObfsPrefix = "none";
+        store.Save(new ProfileState { Profiles = [legacy], SelectedId = legacy.Id });
+
+        var restored = Assert.Single(store.Load().Profiles);
+
+        Assert.Equal("udp", restored.Transport);
+        Assert.Equal("quic", restored.Look);
+        Assert.Equal("www.example.org", restored.Sni);
+        Assert.Empty(TsubasaDesk.Core.Networking.LinkCodec.Validate(restored));
     }
 
     [Fact]

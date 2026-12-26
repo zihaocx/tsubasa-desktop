@@ -105,7 +105,7 @@ public sealed class YamabikoConfigBuilderTests
     }
 
     [Fact]
-    public void Official_tcp_look_and_plain_stream_tls_map_to_distinct_engine_keys()
+    public void Legacy_tcp_tls_look_is_upgraded_and_plain_tls_obfuscation_moves_to_udp()
     {
         var look = TestProfiles.Valid();
         look.Transport = "tcp";
@@ -115,10 +115,11 @@ public sealed class YamabikoConfigBuilderTests
         look.ObfsPrefix = "none";
 
         var lookConfig = Build(look, 1080, 50000);
-        Assert.Contains("transport = \"tcp\"\n", lookConfig);
-        Assert.Contains("look = \"tls\"\nlook-name = \"www.example.org\"\n", lookConfig);
+        Assert.Contains("transport = \"udp\"\n", lookConfig);
+        Assert.Contains("look = \"quic\"\nlook-name = \"www.example.org\"\n", lookConfig);
         Assert.DoesNotContain("tcp-sni", lookConfig);
-        Assert.Contains("[obfs]\nenabled = false\n", lookConfig);
+        Assert.DoesNotContain("transport = \"tcp\"\n", lookConfig);
+        Assert.Contains("[obfs]\nenabled = false\nprefix = \"none\"\n", lookConfig);
 
         var stream = look.Clone();
         stream.Look = "";
@@ -126,11 +127,27 @@ public sealed class YamabikoConfigBuilderTests
         stream.Obfs = true;
         stream.ObfsPrefix = "tls";
         var streamConfig = Build(stream, 1080, 50000);
-        Assert.Contains("transport = \"tcp\"\n", streamConfig);
-        Assert.Contains("tcp-sni = \"stream.example.org\"\n", streamConfig);
+        Assert.Contains("transport = \"udp\"\n", streamConfig);
+        Assert.DoesNotContain("tcp-sni", streamConfig);
         Assert.DoesNotContain("look =", streamConfig);
         Assert.DoesNotContain("look-name", streamConfig);
         Assert.Contains("[obfs]\nenabled = true\nprefix = \"tls\"\n", streamConfig);
+    }
+
+    [Theory]
+    [InlineData("auto")]
+    [InlineData("tcp")]
+    public void Removed_legacy_transport_names_are_never_written_to_the_engine_config(string transport)
+    {
+        var profile = TestProfiles.Valid();
+        profile.Transport = transport;
+        profile.Obfs = false;
+        profile.ObfsPrefix = "none";
+
+        var config = Build(profile, 1080, 50000);
+
+        Assert.Contains("transport = \"udp\"\n", config);
+        Assert.DoesNotContain($"transport = \"{transport}\"", config);
     }
 
     [Fact]
@@ -139,11 +156,12 @@ public sealed class YamabikoConfigBuilderTests
         var profile = TestProfiles.Valid();
         profile.Look = "tls";
         profile.Sni = "www.example.org";
-        profile.Transport = "tcp";
+        profile.Transport = "faketcp";
         profile.Obfs = true;
 
         var config = Build(profile, 1080, 50000);
 
+        Assert.Contains("transport = \"faketcp\"\n", config);
         Assert.Contains("look = \"tls\"\nlook-name = \"www.example.org\"\n", config);
         Assert.Contains("[obfs]\nenabled = false\nprefix = \"none\"\n", config);
     }
