@@ -469,6 +469,13 @@ public partial class MainWindow : Window
         _historyWindow.Show();
     }
 
+    private void Telemetry_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedProfile is not null) _vm.IsTelemetryViewActive = true;
+    }
+
+    private void Telemetry_BackRequested(object? sender, EventArgs e) => _vm.IsTelemetryViewActive = false;
+
     private void BackupNode_Click(object sender, RoutedEventArgs e)
     {
         if (_vm.SelectedProfile is null) return;

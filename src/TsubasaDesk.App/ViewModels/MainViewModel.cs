@@ -61,6 +61,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private DateTimeOffset _healthySince = DateTimeOffset.MinValue;
     private DateTimeOffset _lastHistorySampleAt = DateTimeOffset.MinValue;
     private bool _failoverSelection;
+    private bool _telemetryViewActive;
+    private DateTimeOffset _lastTelemetryClockTick = DateTimeOffset.MinValue;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action<string, bool>? Notice;
@@ -72,6 +74,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public AppUpdateService AppUpdates { get; }
     public NodeTestService NodeTests { get; }
     public ConnectionTimeline Timeline { get; } = new();
+    public TelemetryViewModel Telemetry { get; }
     public string AppVersion => _appVersion;
     public string AppVersionText { get; }
     public bool AutoSystemProxyEnabled
@@ -185,6 +188,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     {
         DataDirectory = ProfileStore.DefaultDirectory();
         Log = new AppLog(Path.Combine(DataDirectory, "logs"));
+        Telemetry = new TelemetryViewModel();
         ThemeManager.ThemeChanged += OnThemeChanged;
         _appVersion = typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "unknown";
         AppVersionText = $"Tsubasa Desk {_appVersion}  ·  智能分流代理";
@@ -224,6 +228,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         {
             PollEngine();
             SampleTimeline();
+            TickTelemetryClock();
         };
         _timer.Start();
         _reconnectTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(2) };
@@ -246,6 +251,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 return;
             }
             _selected = value;
+            if (value is null) _telemetryViewActive = false;
             if (!_failoverSelection) _failedFailoverIds.Clear();
             if (!_suppressPersist && value is not null)
             {
@@ -254,6 +260,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             }
             OnPropertyChanged();
             OnPropertyChanged(string.Empty);
+            UpdateTelemetry();
             // Selection is the single source of truth: while connected, choosing another node
             // moves the live session (and its system proxy) to that node without an extra click.
             if (!_disposeStarted && value is not null && _engine.IsActive && value.Id != _activeProfileId)
@@ -354,6 +361,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             Profiles.Clear();
             foreach (var p in _repository.State.Profiles) Profiles.Add(p);
             _selected = Profiles.FirstOrDefault(p => p.Id == selectId) ?? Profiles.FirstOrDefault(p => p.Id == _repository.State.SelectedId) ?? Profiles.FirstOrDefault();
+            if (_selected is null) _telemetryViewActive = false;
         }
         finally { _suppressPersist = false; }
         OnPropertyChanged(string.Empty);
@@ -366,7 +374,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         if (next.Phase == _snapshot.Phase && next.Secured == _snapshot.Secured && next.BytesUp == _snapshot.BytesUp &&
             next.BytesDown == _snapshot.BytesDown && next.RttMs == _snapshot.RttMs && next.LossPercent == _snapshot.LossPercent &&
             next.Error == _snapshot.Error && next.Problem == _snapshot.Problem && next.ProxyAddress == _snapshot.ProxyAddress &&
-            next.SmartRouting == _snapshot.SmartRouting) return;
+            next.SmartRouting == _snapshot.SmartRouting && SameTelemetry(next.Telemetry, _snapshot.Telemetry)) return;
         var now = DateTimeOffset.UtcNow;
         var stateChanged = next.Phase != previous.Phase || next.Secured != previous.Secured;
         _snapshot = next;
@@ -397,6 +405,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             Log.Warn("连接核心异常退出，准备自动重连。");
             ScheduleNextRetry("连接核心异常退出");
         }
+        UpdateTelemetry();
         OnPropertyChanged(string.Empty);
     }
 
@@ -407,6 +416,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
         if (_lastHistorySampleAt != DateTimeOffset.MinValue && now - _lastHistorySampleAt < TimeSpan.FromSeconds(2)) return;
         _lastHistorySampleAt = now;
         Timeline.AddSample(new ConnectionSample(now, _snapshot.RttMs, _snapshot.LossPercent, _snapshot.BytesUp, _snapshot.BytesDown));
+        UpdateTelemetry();
+    }
+
+    private static bool SameTelemetry(EngineTelemetry? left, EngineTelemetry? right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left is null || right is null) return false;
+        return left.RttMs == right.RttMs && left.MinRttMs == right.MinRttMs &&
+               left.LossPercent == right.LossPercent && left.BtlBwMbps == right.BtlBwMbps &&
+               left.MaxWire == right.MaxWire && left.WindowLo == right.WindowLo && left.WindowHi == right.WindowHi &&
+               left.Delivered == right.Delivered && left.Recovered == right.Recovered &&
+               left.BytesUp == right.BytesUp && left.BytesDown == right.BytesDown &&
+               left.Secured == right.Secured && left.Score == right.Score &&
+               left.Paths.SequenceEqual(right.Paths);
+    }
+
+    private void UpdateTelemetry()
+    {
+        var connectedSince = _snapshot.Phase == EnginePhase.Running && _snapshot.Secured && _healthySince != DateTimeOffset.MinValue
+            ? _healthySince
+            : (DateTimeOffset?)null;
+        Telemetry.Update(_snapshot, SelectedProfile, Timeline.GetSamples(), connectedSince, DateTimeOffset.UtcNow);
+    }
+
+    private void TickTelemetryClock()
+    {
+        if (!_telemetryViewActive) return;
+        var now = DateTimeOffset.UtcNow;
+        if (_lastTelemetryClockTick != DateTimeOffset.MinValue && now - _lastTelemetryClockTick < TimeSpan.FromSeconds(1)) return;
+        _lastTelemetryClockTick = now;
+        UpdateTelemetry();
     }
 
     private void LogStateTransition(EngineSnapshot previous, EngineSnapshot next)
@@ -958,6 +998,28 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public bool CanModify => SelectedProfile is not null && !_engine.IsActive;
     public bool IsEngineActive => _engine.IsActive;
     public Visibility MainVisibility => SelectedProfile is not null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility DashboardVisibility => IsTelemetryViewActive ? Visibility.Collapsed : MainVisibility;
+    public Visibility TelemetryVisibility => IsTelemetryViewActive && SelectedProfile is not null ? Visibility.Visible : Visibility.Collapsed;
+    public string PageCrumbTail => IsTelemetryViewActive ? "链路遥测" : "节点详情";
+    public bool IsTelemetryViewActive
+    {
+        get => _telemetryViewActive;
+        set
+        {
+            var next = value && SelectedProfile is not null;
+            if (_telemetryViewActive == next) return;
+            _telemetryViewActive = next;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DashboardVisibility));
+            OnPropertyChanged(nameof(TelemetryVisibility));
+            OnPropertyChanged(nameof(PageCrumbTail));
+            if (next)
+            {
+                _lastTelemetryClockTick = DateTimeOffset.MinValue;
+                UpdateTelemetry();
+            }
+        }
+    }
     public Visibility EmptyVisibility => SelectedProfile is null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ConnectVisibility => IsActive && _snapshot.Phase != EnginePhase.Faulted ? Visibility.Visible : Visibility.Collapsed;
     public Visibility IdleConnectVisibility => IsActive && _snapshot.Phase != EnginePhase.Faulted ? Visibility.Collapsed : Visibility.Visible;

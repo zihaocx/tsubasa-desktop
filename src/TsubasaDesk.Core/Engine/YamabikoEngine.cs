@@ -24,7 +24,8 @@ public sealed record EngineSnapshot(
     string Problem,
     string Error,
     DateTimeOffset? StartedAt,
-    bool SmartRouting = false);
+    bool SmartRouting = false,
+    EngineTelemetry? Telemetry = null);
 
 /// <summary>
 /// Supervises the bundled Yamabiko engine as a child process. It runs in
@@ -92,7 +93,8 @@ public sealed class YamabikoEngine : IAsyncDisposable
                 _status?.Waiting?.Problem ?? "",
                 _error,
                 _startedAt,
-                _router is not null);
+                _router is not null,
+                EngineTelemetry.FromStatus(_status));
         }
     }
 

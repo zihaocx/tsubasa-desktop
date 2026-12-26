@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:local="clr-namespace:TsubasaDesk.App"
+        xmlns:views="clr-namespace:TsubasaDesk.App.Views"
         Title="Tsubasa Desk" Icon="Assets/logo.ico" Width="1280" Height="850" MinWidth="1120" MinHeight="720"
         WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="False"
         ResizeMode="CanResize" Background="{DynamicResource BgBrush}" UseLayoutRounding="True"
@@ -169,7 +170,7 @@
                     <StackPanel Orientation="Horizontal" Margin="38,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="控制台" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource T_DCE9F8}"/>
                         <TextBlock Text="/" FontSize="13" Foreground="{DynamicResource T_415572}" Margin="11,0"/>
-                        <TextBlock Text="节点详情" FontSize="13" Foreground="{DynamicResource T_7F94B1}"/>
+                        <TextBlock Text="{Binding PageCrumbTail}" FontSize="13" Foreground="{DynamicResource T_7F94B1}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,18,0">
                         <Button Style="{StaticResource GhostButton}" Click="Diagnostics_Click" Padding="10,7" Margin="0,0,3,0" ToolTip="一键检查连接、代理与运行环境，并导出脱敏诊断报告" AutomationProperties.Name="一键诊断">
@@ -267,7 +268,7 @@
                 </Grid>
 
                 <!-- Dashboard -->
-                <ScrollViewer Grid.Row="1" Visibility="{Binding MainVisibility}" VerticalScrollBarVisibility="Auto"
+                <ScrollViewer Grid.Row="1" Visibility="{Binding DashboardVisibility}" VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled" Padding="0" Focusable="False" PanningMode="VerticalOnly">
                     <StackPanel Margin="38,8,24,27">
 
@@ -289,6 +290,14 @@
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4,0">
+                                <Button Style="{StaticResource SecondaryButton}" Click="Telemetry_Click" Margin="0,0,10,0" Padding="16,12"
+                                        ToolTip="查看实时 RTT、FEC、速率与多路径遥测" AutomationProperties.Name="打开链路遥测">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="◎" FontFamily="Segoe UI Symbol" FontSize="16" Foreground="{DynamicResource T_7ADFD1}"
+                                                   Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="遥测" FontSize="13" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Button>
                                 <Button Style="{StaticResource DangerButton}" Visibility="{Binding ConnectVisibility}" IsEnabled="{Binding CanConnect}" AutomationProperties.Name="断开连接"
                                         Click="ToggleConnection_Click" Padding="22,14" MinWidth="146" ToolTip="断开连接并关闭本地代理">
                                     <StackPanel Orientation="Horizontal">
@@ -597,6 +606,11 @@
                         </Grid>
                     </StackPanel>
                 </ScrollViewer>
+
+                <!-- Live telemetry page (keeps the shared sidebar and top bar) -->
+                <Grid Grid.Row="1" Visibility="{Binding TelemetryVisibility}">
+                    <views:TelemetryView DataContext="{Binding Telemetry}" BackRequested="Telemetry_BackRequested"/>
+                </Grid>
 
                 <!-- Toast -->
                 <Border x:Name="Toast" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom"
