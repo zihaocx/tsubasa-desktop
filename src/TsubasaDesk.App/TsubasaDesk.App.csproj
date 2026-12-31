@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TsubasaDesk</AssemblyName>
     <RootNamespace>TsubasaDesk.App</RootNamespace>
-    <Version>1.0.2</Version>
+    <Version>1.1.3</Version>
     <Product>Tsubasa Desk</Product>
     <AssemblyTitle>Tsubasa Desk</AssemblyTitle>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
@@ -26,9 +26,11 @@
     <Using Remove="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Product artwork is embedded in the WPF assembly for the UI and window icon. -->
-    <Resource Include="Assets\logo.png" />
+    <!-- Supplied feather artwork: multi-frame ICOs for Windows and transparent glyphs for themed dialog headers. -->
     <Resource Include="Assets\logo.ico" />
+    <Resource Include="Assets\logo-dark.ico" />
+    <Resource Include="Assets\brand-mark-black.png" />
+    <Resource Include="Assets\brand-mark-white.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TsubasaDesk.Core\TsubasaDesk.Core.csproj" />

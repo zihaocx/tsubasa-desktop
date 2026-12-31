@@ -20,6 +20,13 @@ using TsubasaDesk.Core.Updates;
 
 namespace TsubasaDesk.App.ViewModels;
 
+public enum MainPage
+{
+    Run,
+    Nodes,
+    Settings
+}
+
 /// <summary>Presentation state for the single-window Tsubasa Desk dashboard.</summary>
 public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 {
@@ -61,7 +68,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     private DateTimeOffset _healthySince = DateTimeOffset.MinValue;
     private DateTimeOffset _lastHistorySampleAt = DateTimeOffset.MinValue;
     private bool _failoverSelection;
-    private bool _telemetryViewActive;
+    private MainPage _page = MainPage.Run;
     private DateTimeOffset _lastTelemetryClockTick = DateTimeOffset.MinValue;
     private EngineConnectionMode _connectionMode = EngineConnectionMode.SystemProxy;
 
@@ -78,6 +85,33 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public TelemetryViewModel Telemetry { get; }
     public string AppVersion => _appVersion;
     public string AppVersionText { get; }
+    public string SelectedNodeName => SelectedProfile?.Name ?? "—";
+    public MainPage CurrentPage => _page;
+    public Visibility RunPageVisibility => _page == MainPage.Run ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility NodesPageVisibility => _page == MainPage.Nodes ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SettingsPageVisibility => _page == MainPage.Settings ? Visibility.Visible : Visibility.Collapsed;
+    public string PageTitle => _page switch { MainPage.Run => "运行", MainPage.Nodes => "节点", _ => "设置" };
+    public string PageSubtitle => _page switch
+    {
+        MainPage.Run => "链路状态总览",
+        MainPage.Nodes => "线路选择与连接详情",
+        _ => "连接 / 通用 / 关于"
+    };
+
+    public void SetPage(MainPage page)
+    {
+        if (_page == page) return;
+        _page = page;
+        _lastTelemetryClockTick = DateTimeOffset.MinValue;
+        OnPropertyChanged(nameof(CurrentPage));
+        OnPropertyChanged(nameof(RunPageVisibility));
+        OnPropertyChanged(nameof(NodesPageVisibility));
+        OnPropertyChanged(nameof(SettingsPageVisibility));
+        OnPropertyChanged(nameof(PageTitle));
+        OnPropertyChanged(nameof(PageSubtitle));
+        UpdateTelemetry();
+    }
+
     public EngineConnectionMode ConnectionMode => _connectionMode;
     public string ConnectionModeLabel => _connectionMode == EngineConnectionMode.Tun ? "TUN 全流量" : "系统代理";
     public string ConnectionModeDescription => _connectionMode == EngineConnectionMode.Tun
@@ -271,7 +305,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
                 return;
             }
             _selected = value;
-            if (value is null) _telemetryViewActive = false;
             if (!_failoverSelection) _failedFailoverIds.Clear();
             if (!_suppressPersist && value is not null)
             {
@@ -381,7 +414,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
             Profiles.Clear();
             foreach (var p in _repository.State.Profiles) Profiles.Add(p);
             _selected = Profiles.FirstOrDefault(p => p.Id == selectId) ?? Profiles.FirstOrDefault(p => p.Id == _repository.State.SelectedId) ?? Profiles.FirstOrDefault();
-            if (_selected is null) _telemetryViewActive = false;
         }
         finally { _suppressPersist = false; }
         OnPropertyChanged(string.Empty);
@@ -463,7 +495,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
 
     private void TickTelemetryClock()
     {
-        if (!_telemetryViewActive) return;
+        if (SelectedProfile is null) return;
         var now = DateTimeOffset.UtcNow;
         if (_lastTelemetryClockTick != DateTimeOffset.MinValue && now - _lastTelemetryClockTick < TimeSpan.FromSeconds(1)) return;
         _lastTelemetryClockTick = now;
@@ -1061,32 +1093,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public bool CanModify => SelectedProfile is not null && !_engine.IsActive;
     public bool IsEngineActive => _engine.IsActive;
     public Visibility MainVisibility => SelectedProfile is not null ? Visibility.Visible : Visibility.Collapsed;
-    public Visibility DashboardVisibility => IsTelemetryViewActive ? Visibility.Collapsed : MainVisibility;
-    public Visibility TelemetryVisibility => IsTelemetryViewActive && SelectedProfile is not null ? Visibility.Visible : Visibility.Collapsed;
-    public string PageCrumbTail => IsTelemetryViewActive ? "运行总览" : "节点详情";
-    public bool IsTelemetryViewActive
-    {
-        get => _telemetryViewActive;
-        set
-        {
-            var next = value && SelectedProfile is not null;
-            if (_telemetryViewActive == next) return;
-            _telemetryViewActive = next;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(DashboardVisibility));
-            OnPropertyChanged(nameof(TelemetryVisibility));
-            OnPropertyChanged(nameof(PageCrumbTail));
-            if (next)
-            {
-                _lastTelemetryClockTick = DateTimeOffset.MinValue;
-                UpdateTelemetry();
-            }
-        }
-    }
     public Visibility EmptyVisibility => SelectedProfile is null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ConnectVisibility => IsActive && _snapshot.Phase != EnginePhase.Faulted ? Visibility.Visible : Visibility.Collapsed;
     public Visibility IdleConnectVisibility => IsActive && _snapshot.Phase != EnginePhase.Faulted ? Visibility.Collapsed : Visibility.Visible;
+    public bool IsFaulted => _snapshot.Phase == EnginePhase.Faulted;
     public string NodeCountText => Profiles.Count == 1 ? "1 个节点" : $"{Profiles.Count} 个节点";
+    public string NodeCountShortText => Profiles.Count == 1 ? "1 条" : $"{Profiles.Count} 条";
     public string DetailSummary
     {
         get
@@ -1107,6 +1119,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IAsyncDisposable
     public string ConnectLabel => _snapshot.Phase == EnginePhase.Stopping ? (_switching ? "正在切换…" : "正在断开…") : _snapshot.Phase == EnginePhase.Starting ? "取消连接" : "断开连接";
     public string IdleConnectLabel => _snapshot.Phase == EnginePhase.Starting ? (_switching ? "正在切换…" : "正在连接…") : "连接节点";
     public bool CanPressConnect => CanConnect && _snapshot.Phase != EnginePhase.Starting;
+    public string PowerActionLabel => IsActive && _snapshot.Phase != EnginePhase.Faulted ? ConnectLabel : IdleConnectLabel;
+    public string ConnectionStateLabel => _snapshot.Phase == EnginePhase.Running && _snapshot.Secured ? "已连接" : StatusLabel;
 
     public string StatusLabel => _switching && _snapshot.Phase is EnginePhase.Starting or EnginePhase.Stopping ? "正在切换" : _snapshot.Phase switch
     {

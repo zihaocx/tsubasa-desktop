@@ -30,11 +30,13 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
     private DateTimeOffset? _connectedSince;
     private DateTimeOffset _now;
     private IReadOnlyList<double> _rateHistory = [];
+    private IReadOnlyList<double> _upRateHistory = [];
     private IReadOnlyList<TelemetryTrackRow> _tracks = [];
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public IReadOnlyList<double> RateHistory => _rateHistory;
+    public IReadOnlyList<double> UpRateHistory => _upRateHistory;
     public IReadOnlyList<TelemetryTrackRow> Tracks => _tracks;
     public bool IsConnected => _snapshot.Phase == EnginePhase.Running && _snapshot.Secured && _snapshot.Telemetry is not null;
 
@@ -103,7 +105,7 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
     }
     public bool RawLossHigh => RawLoss.CombinedPercent is > 1.0;
 
-    public string ResidualLossText
+    public string InboundLossText
     {
         get
         {
@@ -111,22 +113,38 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
             return $"{Math.Max(0, telemetry.LossPercent):0.00}%";
         }
     }
-    public bool ResidualLossHigh => IsConnected && FecEnabled != false && _snapshot.Telemetry is { } telemetry
-        && telemetry.LossPercent > FecTargetPercent + 0.0001;
-    public string ResidualLossNote => FecEnabled == false
-        ? "FEC 已关闭 · 残余丢包不可用"
-        : $"FEC 后 · 目标 ≤ {FecTargetPercent:0.###}%";
+    public bool InboundLossHigh => IsConnected && FecEnabled != false && _snapshot.Telemetry is { } telemetry
+        && telemetry.LossPercent > 1.0;
+    public string InboundLossNote
+    {
+        get
+        {
+            if (!IsConnected) return "连接后显示";
+            if (FecEnabled == false) return "FEC 已关闭 · 无核心估计";
+            return "核心估计 · 非 FEC 后残余";
+        }
+    }
+
+    /// <summary>
+    /// Yamabiko 313.71's stats.delivered/recovered only count link-layer
+    /// datagrams. Capable exits carry TCP as streams and repair those in a
+    /// separate layer whose rebuilt counter is not part of /status; showing
+    /// "0 包" for that traffic would be false precision.
+    /// </summary>
     public string RecoveredText => IsConnected && _snapshot.Telemetry is { } telemetry
+        && (telemetry.Delivered > 0 || telemetry.Recovered > 0)
         ? $"{Math.Max(0, telemetry.Recovered).ToString("N0", CultureInfo.InvariantCulture)} 包"
         : "—";
     public string RecoveredNote
     {
         get
         {
-            if (!IsConnected || _snapshot.Telemetry is not { } telemetry) return "已由 FEC 重建";
+            if (!IsConnected || _snapshot.Telemetry is not { } telemetry) return "连接后显示";
+            if (telemetry.Delivered <= 0 && telemetry.Recovered <= 0)
+                return telemetry.BytesUp > 0 || telemetry.BytesDown > 0 ? "TCP 流不计入此数" : "等待数据报流量";
             if (telemetry.Recovered > 0 && telemetry.Delivered > 0)
-                return $"占已交付 {Math.Min(100d, telemetry.Recovered * 100d / telemetry.Delivered):0.0}%";
-            return telemetry.Recovered > 0 ? "已由 FEC 重建" : "当前会话暂无重建";
+                return $"占数据报交付 {Math.Min(100d, telemetry.Recovered * 100d / telemetry.Delivered):0.0}%";
+            return telemetry.Recovered > 0 ? "已由 FEC 重建" : "数据报暂无重建";
         }
     }
     public string BandwidthText => IsConnected && _snapshot.Telemetry is { BtlBwMbps: > 0 } telemetry
@@ -151,9 +169,16 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
     public string UpText => IsConnected && _snapshot.Telemetry is { } telemetry
         ? FormatBytes(telemetry.BytesUp)
         : "—";
-    public string DeliveredCaption => IsConnected && _snapshot.Telemetry is { } telemetry
-        ? $"已交付 {Math.Max(0, telemetry.Delivered).ToString("N0", CultureInfo.InvariantCulture)} 包"
-        : "已交付 —";
+    public string DeliveredCaption
+    {
+        get
+        {
+            if (!IsConnected || _snapshot.Telemetry is not { } telemetry) return "数据报交付 —";
+            return telemetry.Delivered > 0 || telemetry.Recovered > 0
+                ? $"数据报已交付 {Math.Max(0, telemetry.Delivered).ToString("N0", CultureInfo.InvariantCulture)} 包"
+                : "数据报交付 —";
+        }
+    }
     public string RuntimeCaption => IsConnected && _connectedSince is not null
         ? $"运行 {ConnectedDurationText}"
         : "运行 —";
@@ -186,7 +211,6 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
     }
 
     private bool? FecEnabled => _profile?.Fec;
-    private double FecTargetPercent => Math.Clamp((_profile?.FecTarget ?? 0.001) * 100d, 0d, 100d);
 
     /// <summary>Called by MainViewModel whenever the snapshot or the current sample list changes.</summary>
     public void Update(
@@ -208,12 +232,19 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
         var ratesChanged = !_rateHistory.SequenceEqual(nextRates);
         if (ratesChanged) _rateHistory = nextRates;
 
+        var nextUpRates = IsConnected
+            ? TelemetryMetrics.UpRateHistory(samples, connectedSince)
+            : Array.Empty<double>();
+        var upRatesChanged = !_upRateHistory.SequenceEqual(nextUpRates);
+        if (upRatesChanged) _upRateHistory = nextUpRates;
+
         var nextTracks = BuildTracks();
         var tracksChanged = !_tracks.SequenceEqual(nextTracks);
         if (tracksChanged) _tracks = nextTracks;
 
         OnPropertyChanged(string.Empty);
         if (ratesChanged) OnPropertyChanged(nameof(RateHistory));
+        if (upRatesChanged) OnPropertyChanged(nameof(UpRateHistory));
         if (tracksChanged) OnPropertyChanged(nameof(Tracks));
     }
 

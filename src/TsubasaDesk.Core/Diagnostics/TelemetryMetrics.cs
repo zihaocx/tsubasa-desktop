@@ -40,6 +40,27 @@ public static class TelemetryMetrics
         return rates;
     }
 
+    /// <summary>Upstream bytes/second for each valid consecutive sample pair in the current session.</summary>
+    public static IReadOnlyList<double> UpRateHistory(
+        IReadOnlyList<ConnectionSample> samples,
+        DateTimeOffset? since = null,
+        int maxPoints = MaxRatePoints)
+    {
+        if (samples.Count < 2 || maxPoints <= 0) return [];
+        var rates = new List<double>();
+        for (var i = 1; i < samples.Count; i++)
+        {
+            var previous = samples[i - 1];
+            var current = samples[i];
+            if (since is { } cutoff && (previous.Time < cutoff || current.Time < cutoff)) continue;
+            var seconds = (current.Time - previous.Time).TotalSeconds;
+            if (seconds <= 0.5 || seconds > 15) continue;
+            rates.Add(Math.Max(0, current.BytesUp - previous.BytesUp) / seconds);
+        }
+        if (rates.Count > maxPoints) rates.RemoveRange(0, rates.Count - maxPoints);
+        return rates;
+    }
+
     /// <summary>Most recent upstream/downstream rate, or null until a valid pair exists.</summary>
     public static (double? Down, double? Up) LatestRates(
         IReadOnlyList<ConnectionSample> samples,

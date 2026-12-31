@@ -4,17 +4,17 @@ using System.Windows.Media;
 
 namespace TsubasaDesk.App;
 
-/// <summary>Six calm, saturated node avatars; stable for a given node name.</summary>
+/// <summary>Monochrome node avatars; stable for a given node name.</summary>
 public sealed class AvatarBrushConverter : IValueConverter
 {
     private static readonly (string From, string To)[] Palette =
     [
-        ("#2DD4BF", "#0EA5E9"),
-        ("#A78BFA", "#6366F1"),
-        ("#FBBF24", "#F97316"),
-        ("#FB7185", "#C026D3"),
-        ("#60A5FA", "#2563EB"),
-        ("#34D399", "#0D9488")
+        ("#111110", "#3A3A38"),
+        ("#242422", "#5F5F5B"),
+        ("#111110", "#767672"),
+        ("#2E2E2C", "#8F8F8B"),
+        ("#272725", "#A8A8A4"),
+        ("#4A4A47", "#767672")
     ];
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

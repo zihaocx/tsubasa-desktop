@@ -45,9 +45,9 @@
             <!-- Header -->
             <Grid Margin="29,25,29,14" MouseLeftButtonDown="Header_MouseLeftButtonDown" Background="Transparent">
                 <StackPanel Orientation="Horizontal">
-                    <Image Width="46" Height="46" Source="/TsubasaDesk;component/Assets/logo.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                    <Image Width="46" Height="46" Source="{DynamicResource BrandMarkImage}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
                         <Image.Effect>
-                            <DropShadowEffect Color="#3F80FF" BlurRadius="18" ShadowDepth="0" Opacity="0.42"/>
+                            <DropShadowEffect Color="#000000" BlurRadius="14" ShadowDepth="0" Opacity="0.18"/>
                         </Image.Effect>
                     </Image>
                     <StackPanel Margin="13,0,0,0" VerticalAlignment="Center">

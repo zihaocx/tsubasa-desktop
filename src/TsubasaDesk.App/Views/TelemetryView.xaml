@@ -3,77 +3,38 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}">
     <UserControl.Resources>
-        <Style x:Key="TelemetryCard" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource T_21334D}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="20"/>
-            <Setter Property="Padding" Value="20,18"/>
+        <Style x:Key="MetricLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
         </Style>
-        <Style x:Key="TelemetryStatCard" TargetType="Border" BasedOn="{StaticResource TelemetryCard}">
-            <Setter Property="Padding" Value="16,13"/>
-            <Setter Property="CornerRadius" Value="16"/>
-        </Style>
-        <Style x:Key="TelemetryChip" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource T_101D31}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource T_21334D}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="9,4"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
-        </Style>
-        <Style x:Key="TelemetryMetricValue" TargetType="TextBlock">
+        <Style x:Key="MetricValue" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-            <Setter Property="FontSize" Value="21"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource T_F0F6FD}"/>
+            <Setter Property="FontSize" Value="27"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Margin" Value="0,7,0,0"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
-        <Style x:Key="TelemetryGoodValue" TargetType="TextBlock" BasedOn="{StaticResource TelemetryMetricValue}">
-            <Setter Property="Foreground" Value="{DynamicResource T_55DFC8}"/>
-        </Style>
-        <Style x:Key="TelemetryBlueValue" TargetType="TextBlock" BasedOn="{StaticResource TelemetryMetricValue}">
-            <Setter Property="Foreground" Value="{DynamicResource T_79B6FF}"/>
-        </Style>
-        <Style x:Key="TelemetryResidualValue" TargetType="TextBlock" BasedOn="{StaticResource TelemetryGoodValue}">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding ResidualLossHigh}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="TelemetryRawLossValue" TargetType="TextBlock" BasedOn="{StaticResource TelemetryGoodValue}">
-            <Setter Property="FontSize" Value="17"/>
-            <Setter Property="Margin" Value="10,0,0,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding RawLossHigh}" Value="True">
-                    <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="TelemetryStatValue" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-            <Setter Property="FontSize" Value="22"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource T_F0F6FD}"/>
-            <Setter Property="Margin" Value="0,4,0,2"/>
+        <Style x:Key="MetricSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource FaintTextBrush}"/>
+            <Setter Property="Margin" Value="0,5,0,0"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
         <Style x:Key="TelemetryPathProgress" TargetType="ProgressBar">
-            <Setter Property="Height" Value="6"/>
+            <Setter Property="Height" Value="3"/>
             <Setter Property="Minimum" Value="0"/>
             <Setter Property="Maximum" Value="1"/>
-            <Setter Property="Background" Value="{DynamicResource T_1D2D46}"/>
-            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource TrackBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PanelBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="IsHitTestVisible" Value="False"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
                         <Grid SnapsToDevicePixels="True">
-                            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="3"/>
-                            <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="3" HorizontalAlignment="Left"/>
+                            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="2"/>
+                            <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="2" HorizontalAlignment="Left"/>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -82,303 +43,345 @@
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                  Padding="0" Focusable="False" PanningMode="VerticalOnly">
-        <StackPanel Margin="38,8,24,27">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <TextBlock Text="运行总览" FontFamily="{StaticResource DisplayFont}" FontSize="31" FontWeight="Bold"
-                           Foreground="{DynamicResource T_F3F8FE}" VerticalAlignment="Center"/>
-                <Button Grid.Row="0" Style="{StaticResource SecondaryButton}" Click="Back_Click" HorizontalAlignment="Right"
-                        VerticalAlignment="Center" Padding="14,8" ToolTip="返回节点详情" AutomationProperties.Name="返回节点详情">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="←" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="返回节点" FontSize="12" FontWeight="SemiBold"/>
-                    </StackPanel>
-                </Button>
-                <Grid Grid.Row="1" Margin="0,8,0,0">
+                  Focusable="False" PanningMode="VerticalOnly">
+        <StackPanel>
+            <!-- First run / no profiles -->
+            <StackPanel Visibility="{Binding EmptyVisibility}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Margin="0,96,0,60" MaxWidth="520">
+                <TextBlock Text="把 Tsubasa 带到桌面" FontFamily="{StaticResource DisplayFont}" FontSize="36" FontWeight="Bold"
+                           Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="导入一条分享链接，让每一次连接都轻盈、清晰而从容。" FontSize="15" Foreground="{DynamicResource MutedTextBrush}"
+                           HorizontalAlignment="Center" Margin="0,14,0,0" TextWrapping="Wrap" TextAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,28,0,0">
+                    <Button Style="{StaticResource PrimaryButton}" Click="Import_Click" Margin="0,0,10,0" AutomationProperties.Name="导入分享链接">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="＋" FontSize="16" FontWeight="SemiBold" Margin="0,-1,7,0"/>
+                            <TextBlock Text="导入分享链接" FontSize="14" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SecondaryButton}" Click="Manual_Click" AutomationProperties.Name="手动配置节点">
+                        <TextBlock Text="手动配置节点" FontSize="14" FontWeight="SemiBold"/>
+                    </Button>
+                </StackPanel>
+                <TextBlock Text="支持官方 tsubasa:// 节点链接与 import/v1 分享 · 凭据以 DPAPI 加密保存在本机" FontSize="12"
+                           Foreground="{DynamicResource FaintTextBrush}" HorizontalAlignment="Center" Margin="0,24,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <!-- Run dashboard -->
+            <StackPanel Visibility="{Binding MainVisibility}">
+                <!-- Status and measured latency -->
+                <Grid x:Name="HeroGrid">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="1.25*"/>
+                        <ColumnDefinition Width="0.75*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding SubtitleText}" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <Border Style="{StaticResource TelemetryChip}">
-                            <TextBlock Text="{Binding ConnectionChipText}" FontSize="11" Foreground="{DynamicResource T_7F96B2}"/>
-                        </Border>
-                        <Border Style="{StaticResource TelemetryChip}">
-                            <TextBlock Text="{Binding TransportChipText}" FontSize="11" Foreground="{DynamicResource T_7F96B2}"/>
-                        </Border>
-                        <Border Style="{StaticResource TelemetryChip}" Visibility="{Binding ServerCoreChipVisibility}">
-                            <TextBlock Text="{Binding ServerCoreChipText}" FontSize="11" Foreground="{DynamicResource T_7F96B2}"/>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-            </Grid>
-
-            <Border Visibility="{Binding ServerCoreNoticeVisibility}" Background="{DynamicResource FeedbackWarningBackgroundBrush}"
-                    CornerRadius="10" Padding="12,9" Margin="0,12,0,0">
-                <TextBlock Text="{Binding ServerCoreNoticeText}" Foreground="{DynamicResource FeedbackWarningForegroundBrush}"
-                           FontSize="11.5" TextWrapping="Wrap" LineHeight="17"/>
-            </Border>
-
-            <Grid Margin="0,18,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.12*"/>
-                    <ColumnDefinition Width="0.95*"/>
-                </Grid.ColumnDefinitions>
-
-                <Border Grid.Column="0" Style="{StaticResource TelemetryCard}" Margin="0,0,7,0">
-                    <StackPanel>
-                        <Grid>
-                            <TextBlock Text="链路健康" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                            <TextBlock Text="官方线路分 · 近 2 分钟" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                       HorizontalAlignment="Right"
-                                       ToolTip="官方 /status.score：近 2 分钟的线路综合分，按时延/抖动、恢复前双向丢包与断流计算，不是测速。"/>
-                        </Grid>
-                        <Grid Margin="0,10,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Width="45" Height="45" CornerRadius="13" VerticalAlignment="Center">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel x:Name="HeroLatencyPanel" Grid.Column="0" Margin="0,0,30,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{Binding StatusBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding ConnectionStateLabel}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <TextBlock Text=" / " FontSize="14" Foreground="{DynamicResource FaintTextBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding SelectedProfile.Name}" FontSize="14" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Text="{Binding RttText}" VerticalAlignment="Bottom">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
+                                        <Setter Property="FontSize" Value="104"/>
+                                        <Setter Property="FontWeight" Value="Bold"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                        <Setter Property="LineHeight" Value="108"/>
+                                        <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding ScoreGrade}" Value="C">
-                                                <Setter Property="Background" Value="{DynamicResource FeedbackWarningBackgroundBrush}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding ScoreGrade}" Value="D">
-                                                <Setter Property="Background" Value="{DynamicResource RoseSoftBrush}"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding ScoreGrade}" Value="—">
-                                                <Setter Property="Background" Value="{DynamicResource T_101D31}"/>
+                                            <DataTrigger Binding="{Binding RttText}" Value="—">
+                                                <Setter Property="FontSize" Value="56"/>
+                                                <Setter Property="LineHeight" Value="64"/>
+                                                <Setter Property="Opacity" Value="0.4"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </Border.Style>
-                                <TextBlock Text="{Binding ScoreGrade}">
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Text="ms" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" Margin="9,0,0,20" VerticalAlignment="Bottom">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Telemetry.IsConnected}" Value="False">
+                                                <Setter Property="Opacity" Value="0.35"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                            <TextBlock Text="当前延迟  ·  " FontSize="13.5" Foreground="{DynamicResource MutedTextBrush}"/>
+                            <TextBlock Text="{Binding Telemetry.MinRttCaption}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock Text="  ·  采样波动  " FontSize="13.5" Foreground="{DynamicResource MutedTextBrush}"/>
+                            <TextBlock Text="{Binding Telemetry.RttVariationText}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="HealthPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,5" HorizontalAlignment="Right">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Opacity" Value="1"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Telemetry.IsConnected}" Value="False">
+                                        <Setter Property="Opacity" Value="0.35"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <Border Width="58" Height="58" CornerRadius="14" Background="{DynamicResource PanelBrush}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Telemetry.ScoreGrade}" FontSize="29" FontWeight="Bold" Foreground="{DynamicResource PanelTextBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Telemetry.ScoreNumberText}" FontSize="32" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
+                                <TextBlock Text=" 分" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
+                            </StackPanel>
+                            <TextBlock Text="链路健康" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0" ToolTip="官方线路分 · 近 2 分钟"/>
+                        </StackPanel>
+                        <StackPanel Margin="24,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="入向线路丢包" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right" Margin="0,0,0,3"/>
+                            <TextBlock Text="{Binding Telemetry.InboundLossText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding Telemetry.InboundLossNote}" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" Margin="0,4,0,0" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Connection notes (only when there is something to say). -->
+                <Border Visibility="{Binding CoreCompatibilityNoticeVisibility}" Background="{DynamicResource FeedbackWarningBackgroundBrush}"
+                        BorderBrush="{DynamicResource FeedbackWarningBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12,8" Margin="0,15,0,0">
+                    <TextBlock Text="{Binding CoreCompatibilityNoticeText}" Foreground="{DynamicResource FeedbackWarningForegroundBrush}"
+                               FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+                <Border CornerRadius="10" Padding="12,8" Margin="0,15,0,0" Background="{DynamicResource FeedbackErrorBackgroundBrush}" BorderBrush="{DynamicResource FeedbackErrorBorderBrush}" BorderThickness="1">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsFaulted}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding HeroSubtitle}" Foreground="{DynamicResource FeedbackErrorForegroundBrush}" FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- Metric band -->
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Telemetry.IsConnected}" Value="False">
+                                    <Setter Property="Opacity" Value="0.35"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Border Margin="0,26,0,0" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1">
+                        <Grid x:Name="MetricGrid">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel x:Name="MetricRaw" Grid.Column="0" Margin="0,16,18,14">
+                                <TextBlock Text="原始丢包（FEC 前）" Style="{StaticResource MetricLabel}"/>
+                                <TextBlock Text="{Binding Telemetry.RawLossValueText}">
                                     <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-                                            <Setter Property="FontSize" Value="23"/>
-                                            <Setter Property="FontWeight" Value="Bold"/>
-                                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                                            <Setter Property="HorizontalAlignment" Value="Center"/>
-                                            <Setter Property="VerticalAlignment" Value="Center"/>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MetricValue}">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding ScoreGrade}" Value="C">
-                                                    <Setter Property="Foreground" Value="{DynamicResource FeedbackWarningForegroundBrush}"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding ScoreGrade}" Value="D">
-                                                    <Setter Property="Foreground" Value="{DynamicResource ErrorTextBrush}"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding ScoreGrade}" Value="—">
-                                                    <Setter Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
+                                                <DataTrigger Binding="{Binding Telemetry.RawLossHigh}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                            </Border>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="11,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding ScoreNumberText}" FontFamily="{StaticResource DisplayFont}" FontSize="36"
-                                           FontWeight="Bold" Foreground="{DynamicResource T_F0F6FD}"/>
-                                <TextBlock Text="分" FontSize="13" Foreground="{DynamicResource MutedTextBrush}"
-                                           VerticalAlignment="Bottom" Margin="5,0,0,7"/>
+                                <TextBlock Text="{Binding Telemetry.RawLossDetailText}" Style="{StaticResource MetricSub}" ToolTip="{Binding Telemetry.RawLossDetailText}"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
-                                <TextBlock Text="{Binding ScoreStatusText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}"
-                                           HorizontalAlignment="Right"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,3,0,0">
-                                    <TextBlock Text="RTT 波动（采样）" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
-                                    <TextBlock Text="{Binding RttVariationText}" FontSize="11" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AccentBrush}" Margin="4,0,0,0"/>
+                            <Border x:Name="MetricRecovered" Grid.Column="1" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0" Padding="18,16,18,14"
+                                    ToolTip="核心 /status 的 recovered 只统计链路层数据报的 FEC 重建；TCP 流由 Yamabiko 的流层自行修复，不在此计数。">
+                                <StackPanel>
+                                    <TextBlock Text="数据报 FEC 补回" Style="{StaticResource MetricLabel}"/>
+                                    <TextBlock Text="{Binding Telemetry.RecoveredText}" Style="{StaticResource MetricValue}"/>
+                                    <TextBlock Text="{Binding Telemetry.RecoveredNote}" Style="{StaticResource MetricSub}" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
-                            </StackPanel>
+                            </Border>
+                            <Border x:Name="MetricResidual" Grid.Column="2" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0" Padding="18,16,18,14">
+                                <StackPanel>
+                                    <TextBlock Text="入向线路丢包" Style="{StaticResource MetricLabel}"/>
+                                    <TextBlock Text="{Binding Telemetry.InboundLossText}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MetricValue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Telemetry.InboundLossHigh}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Telemetry.InboundLossNote}" Style="{StaticResource MetricSub}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="MetricTransport" Grid.Column="3" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1,0,0,0" Padding="18,16,18,14">
+                                <StackPanel>
+                                    <TextBlock Text="传输通道" Style="{StaticResource MetricLabel}"/>
+                                    <TextBlock Text="{Binding Telemetry.TransportValueText}" Style="{StaticResource MetricValue}"/>
+                                    <TextBlock Text="{Binding Telemetry.MaxWireCaption}" Style="{StaticResource MetricSub}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
                         </Grid>
+                    </Border>
 
-                        <Border Background="{DynamicResource T_101D31}" BorderBrush="{DynamicResource T_1D2D46}" BorderThickness="1"
-                                CornerRadius="10" Padding="11,8" Margin="0,8,0,12">
-                            <Grid>
+                    <!-- Rate chart + totals -->
+                    <Grid x:Name="LowerGrid" Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.9*"/>
+                            <ColumnDefinition Width="1*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel x:Name="ChartPanel" Grid.Column="0" Margin="0,0,34,0">
+                            <Grid Margin="0,22,0,10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="原始丢包（FEC 前）" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"
-                                           VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="1" Text="{Binding RawLossDetailText}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           Margin="8,0,0,0" ToolTip="按核心返回的逐路径原始丢包汇总：发送取活跃路径的 loss，接收取活跃入站路径的 loss_in；FEC 修复前口径。"/>
-                                <TextBlock Grid.Column="2" Text="{Binding RawLossValueText}" Style="{StaticResource TelemetryRawLossValue}"
-                                           ToolTip="发送方向与接收方向合并后的恢复前丢包率；官方线路分采用这个双向口径。"/>
+                                <TextBlock Text="实时速率" FontSize="16.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Left" Margin="18,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="↓ " Foreground="{DynamicResource MutedTextBrush}" FontSize="13"/>
+                                    <TextBlock Text="{Binding Telemetry.RateDownText}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" FontSize="13"/>
+                                    <TextBlock Text="    ↑ " Foreground="{DynamicResource MutedTextBrush}" FontSize="13"/>
+                                    <TextBlock Text="{Binding Telemetry.RateUpText}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" FontSize="13"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="历史 ›" Click="History_Click" ToolTip="查看延迟、丢包、流量历史曲线与最近重连事件" AutomationProperties.Name="链路历史"/>
+                            </Grid>
+                            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1" Padding="0,9,0,3">
+                                <Canvas x:Name="RateCanvas" Height="118" ClipToBounds="True" SnapsToDevicePixels="True"/>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,9,0,0">
+                                <TextBlock Text="━━" FontSize="11" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text=" 下行" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                                <TextBlock Text="  ┄┄" FontSize="11" Foreground="{DynamicResource FaintTextBrush}" Margin="18,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock Text=" 上行" FontSize="12" Foreground="{DynamicResource MutedTextBrush}"/>
+                                <TextBlock Text="   ·   最近 48 个采样区间，每 2 秒采样" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" Margin="16,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel x:Name="TotalsPanel" Grid.Column="1" Margin="4,22,0,0">
+                            <TextBlock Text="累计流量" FontSize="16.5" FontWeight="SemiBold" Margin="10,0,0,4"/>
+                            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1">
+                                <StackPanel>
+                                    <Grid Margin="10,13,8,12">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="累计下行" FontSize="15.5" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Telemetry.DeliveredCaption}" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0"
+                                                       ToolTip="核心仅统计链路数据报；TCP 流不进入这个交付计数。"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Telemetry.DownText}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource LineBrush}"/>
+                                    <Grid Margin="10,13,8,12">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="累计上行" FontSize="15.5" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Telemetry.RuntimeCaption}" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Telemetry.UpText}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <Border Height="1" Background="{DynamicResource LineBrush}"/>
+                                    <Grid Margin="10,13,8,12">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Text="估算带宽" FontSize="15.5" FontWeight="SemiBold"/>
+                                            <TextBlock Text="瓶颈带宽估计" FontSize="12.5" Foreground="{DynamicResource MutedTextBrush}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Telemetry.BandwidthText}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Multi-path tracks -->
+                    <Grid Margin="0,22,0,6">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="多路径轨道" FontSize="16.5" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Telemetry.TracksSummaryText}" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Text="{Binding Telemetry.TracksEmptyText}" Visibility="{Binding Telemetry.TracksEmptyVisibility}" FontSize="12" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <StackPanel Visibility="{Binding Telemetry.TracksVisibility}">
+                        <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,1">
+                            <Grid Margin="10,0" Height="38">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="70"/><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="轨道" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="状态" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="路径质量" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="延迟" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Column="4" Text="发送丢包" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                <TextBlock Grid.Column="5" Text="接收丢包" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
                             </Grid>
                         </Border>
+                        <ItemsControl ItemsSource="{Binding Telemetry.Tracks}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                                        <Grid Margin="10,0" Height="50">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="70"/><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/><ColumnDefinition Width="78"/><ColumnDefinition Width="78"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,7,0">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Fill" Value="{DynamicResource FaintTextBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                                <TextBlock Text="{Binding StateText}" FontSize="13" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <ProgressBar Grid.Column="2" Style="{StaticResource TelemetryPathProgress}" Value="{Binding Quality}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding RttText}" FontSize="13.5" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding OutLossText}" FontSize="13.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                            <TextBlock Grid.Column="5" Text="{Binding InLossText}" FontSize="13.5" Foreground="{DynamicResource MutedTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
 
-                        <Border Height="1" Background="{DynamicResource T_1D2D46}" Margin="0,0,0,12"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                                <TextBlock Text="残余丢包" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                                <TextBlock Text="{Binding ResidualLossText}" Style="{StaticResource TelemetryResidualValue}" Margin="0,3,0,2"/>
-                                <TextBlock Text="{Binding ResidualLossNote}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                           TextWrapping="Wrap" LineHeight="15"/>
-                            </StackPanel>
-                            <Border Grid.Column="1" Width="1" Background="{DynamicResource T_1D2D46}" Margin="10,2,10,0"/>
-                            <StackPanel Grid.Column="2" Margin="0,0,8,0">
-                                <TextBlock Text="FEC 补回" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                                <TextBlock Text="{Binding RecoveredText}" Style="{StaticResource TelemetryGoodValue}" Margin="0,3,0,2"/>
-                                <TextBlock Text="{Binding RecoveredNote}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                           TextWrapping="Wrap" LineHeight="15"/>
-                            </StackPanel>
-                            <Border Grid.Column="3" Width="1" Background="{DynamicResource T_1D2D46}" Margin="10,2,10,0"/>
-                            <StackPanel Grid.Column="4">
-                                <TextBlock Text="估算带宽" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                                <TextBlock Text="{Binding BandwidthText}" Style="{StaticResource TelemetryBlueValue}" Margin="0,3,0,2"/>
-                                <TextBlock Text="瓶颈带宽估计" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
-                            </StackPanel>
-                        </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                        <Button Style="{StaticResource GhostButton}" Click="Diagnostics_Click" Content="一键诊断与修复 ›" AutomationProperties.Name="一键诊断"/>
+                        <TextBlock Text="  连接、代理、核心与运行环境的脱敏检查" FontSize="12" Foreground="{DynamicResource FaintTextBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
-                </Border>
-
-                <Border Grid.Column="1" Style="{StaticResource TelemetryCard}" Margin="7,0,0,0">
-                    <StackPanel>
-                        <Grid>
-                            <TextBlock Text="实时速率" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <TextBlock Text="↓ " FontSize="12" FontWeight="Bold" Foreground="{DynamicResource T_55DFC8}"/>
-                                <TextBlock Text="{Binding RateDownText}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource T_55DFC8}"/>
-                                <TextBlock Text="   ↑ " FontSize="12" FontWeight="Bold" Foreground="{DynamicResource T_79B6FF}"/>
-                                <TextBlock Text="{Binding RateUpText}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource T_79B6FF}"/>
-                            </StackPanel>
-                        </Grid>
-                        <Border Height="118" Margin="0,8,0,0" Background="Transparent" ClipToBounds="True">
-                            <Canvas x:Name="RateCanvas" ClipToBounds="True" SnapsToDevicePixels="True"/>
-                        </Border>
-                        <Grid Margin="0,6,0,0">
-                            <TextBlock Text="最近 48 个采样区间" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"/>
-                            <TextBlock Text="每 2 秒采样" FontSize="11" Foreground="{DynamicResource MutedTextBrush}" HorizontalAlignment="Right"/>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <UniformGrid Columns="4" Margin="0,14,0,0">
-                <Border Style="{StaticResource TelemetryStatCard}" Margin="0,0,11,0">
-                    <StackPanel>
-                        <TextBlock Text="当前延迟" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                        <TextBlock Text="{Binding RttValueText}" Style="{StaticResource TelemetryStatValue}"/>
-                        <TextBlock Text="{Binding MinRttCaption}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource TelemetryStatCard}" Margin="0,0,11,0">
-                    <StackPanel>
-                        <TextBlock Text="传输通道" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                        <TextBlock Text="{Binding TransportValueText}" Style="{StaticResource TelemetryStatValue}"/>
-                        <TextBlock Text="{Binding MaxWireCaption}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource TelemetryStatCard}" Margin="0,0,11,0">
-                    <StackPanel>
-                        <TextBlock Text="累计下行" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                        <TextBlock Text="{Binding DownText}" Style="{StaticResource TelemetryStatValue}"/>
-                        <TextBlock Text="{Binding DeliveredCaption}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource TelemetryStatCard}">
-                    <StackPanel>
-                        <TextBlock Text="累计上行" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource T_7F96B2}"/>
-                        <TextBlock Text="{Binding UpText}" Style="{StaticResource TelemetryStatValue}"/>
-                        <TextBlock Text="{Binding RuntimeCaption}" FontSize="11" Foreground="{DynamicResource MutedTextBrush}"
-                                   TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                </Border>
-            </UniformGrid>
-
-            <Border Style="{StaticResource TelemetryCard}" Margin="0,14,0,0" Padding="20,16,20,13">
-                <StackPanel>
-                    <Grid>
-                        <TextBlock Text="多路径轨道" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource T_E9F2FC}"/>
-                        <TextBlock Text="{Binding TracksSummaryText}" FontSize="11.5" Foreground="{DynamicResource MutedTextBrush}"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </Grid>
-                    <TextBlock Text="{Binding TracksEmptyText}" Visibility="{Binding TracksEmptyVisibility}" FontSize="12"
-                               Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" Margin="0,10,0,4"/>
-                    <Grid Visibility="{Binding TracksVisibility}" Margin="0,9,0,2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="54"/>
-                            <ColumnDefinition Width="42"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="58"/>
-                            <ColumnDefinition Width="56"/>
-                            <ColumnDefinition Width="56"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="4" Text="RTT" FontSize="11" Foreground="{DynamicResource T_7F96B2}" HorizontalAlignment="Right"/>
-                        <TextBlock Grid.Column="5" Text="发送丢包" FontSize="11" Foreground="{DynamicResource T_7F96B2}" HorizontalAlignment="Right"/>
-                        <TextBlock Grid.Column="6" Text="接收丢包" FontSize="11" Foreground="{DynamicResource T_7F96B2}" HorizontalAlignment="Right"
-                                   ToolTip="原始丢包为 FEC 修复前口径：发送取活跃路径的 loss，接收取活跃入站路径的 loss_in。"/>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Tracks}" Margin="0,2,0,0" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Margin="0,4,0,5">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="54"/>
-                                        <ColumnDefinition Width="42"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="58"/>
-                                        <ColumnDefinition Width="56"/>
-                                        <ColumnDefinition Width="56"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource AccentBrush}"
-                                             HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource T_E9F2FC}" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="State" Grid.Column="2" Text="{Binding StateText}" FontSize="11" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                                    <ProgressBar x:Name="Bar" Grid.Column="3" Style="{StaticResource TelemetryPathProgress}"
-                                                 Value="{Binding Quality}" Margin="6,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="4" Text="{Binding RttText}" FontSize="12"
-                                               Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="5" Text="{Binding OutLossText}" FontSize="12"
-                                               Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="6" Text="{Binding InLossText}" FontSize="12"
-                                               Foreground="{DynamicResource SecondaryTextBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    <Border Grid.Column="0" Grid.ColumnSpan="7" Height="1" Background="{DynamicResource T_1D2D46}"
-                                            VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
-                                </Grid>
-                                <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsActive}" Value="False">
-                                        <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource MutedTextBrush}"/>
-                                        <Setter TargetName="State" Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                        <Setter TargetName="Bar" Property="Foreground" Value="{DynamicResource MutedTextBrush}"/>
-                                    </DataTrigger>
-                                </DataTemplate.Triggers>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
                 </StackPanel>
-            </Border>
-
-            <TextBlock Text="数据每 2 秒从官方 Yamabiko 313.05 /status 采样；原始丢包（FEC 前）由逐路径 loss / loss_in 按活跃方向汇总，单路径时不可用；速率与 RTT 波动由本机采样计算。313.05 的 /status 仍不返回 sent、RTTVar 或逐轨速率，因此不用本机采样冒充 Android 的应用层丢包、精确抖动或本地评分。遥测只保存在本次运行内存中。"
-                       FontSize="11" Foreground="{DynamicResource MutedTextBrush}" TextWrapping="Wrap" LineHeight="17" Margin="2,12,2,0"/>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

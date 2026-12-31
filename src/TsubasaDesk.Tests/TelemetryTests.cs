@@ -127,6 +127,33 @@ public sealed class TelemetryTests
     }
 
     [Fact]
+    public void Up_rate_history_uses_the_same_session_pairs_and_limits()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 31, 12, 0, 0, TimeSpan.FromHours(8));
+        var samples = new[]
+        {
+            new ConnectionSample(t0, 100, 0, 0, 1000),
+            new ConnectionSample(t0.AddSeconds(2), 120, 0, 500, 3048),
+            new ConnectionSample(t0.AddSeconds(4), 110, 0, 1500, 7144),
+            new ConnectionSample(t0.AddSeconds(10), 130, 0, 1600, 9200),
+            new ConnectionSample(t0.AddSeconds(30), 130, 0, 3000, 9200)
+        };
+
+        Assert.Equal([250d, 500d, 100d / 6d], TelemetryMetrics.UpRateHistory(samples));
+        Assert.Equal([500d, 100d / 6d], TelemetryMetrics.UpRateHistory(samples, t0.AddSeconds(2)));
+        Assert.Equal([500d, 100d / 6d], TelemetryMetrics.UpRateHistory(samples, maxPoints: 2));
+        Assert.Equal([0d], TelemetryMetrics.UpRateHistory([
+            new ConnectionSample(t0, 100, 0, 3000, 0),
+            new ConnectionSample(t0.AddSeconds(2), 100, 0, 2000, 0)
+        ]));
+        Assert.Empty(TelemetryMetrics.UpRateHistory([
+            new ConnectionSample(t0, 100, 0, 3000, 0),
+            new ConnectionSample(t0.AddSeconds(20), 100, 0, 4000, 0)
+        ]));
+        Assert.Empty(TelemetryMetrics.UpRateHistory([samples[0]]));
+    }
+
+    [Fact]
     public void Sampled_rtt_variation_respects_current_session_and_ignores_unknown_rtt()
     {
         var t0 = new DateTimeOffset(2026, 12, 26, 22, 0, 0, TimeSpan.FromHours(8));

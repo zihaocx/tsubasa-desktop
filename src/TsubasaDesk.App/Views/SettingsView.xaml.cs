@@ -9,7 +9,7 @@ using TsubasaDesk.Core.Updates;
 
 namespace TsubasaDesk.App.Views;
 
-public partial class SettingsWindow : Window
+public partial class SettingsView : UserControl
 {
     private readonly SettingsStore _settingsStore;
     private readonly StartupRegistration _startup;
@@ -22,8 +22,9 @@ public partial class SettingsWindow : Window
     private bool _ready;
     private bool _busy;
     private bool _closed;
+    private bool? _compactLayout;
 
-    public SettingsWindow(SettingsStore settingsStore, StartupRegistration startup, AppSettings settings,
+    public SettingsView(SettingsStore settingsStore, StartupRegistration startup, AppSettings settings,
         MainViewModel? viewModel = null)
     {
         _settingsStore = settingsStore;
@@ -33,8 +34,25 @@ public partial class SettingsWindow : Window
         _updates = viewModel?.EngineUpdates;
         InitializeComponent();
         LoadControls();
-        Loaded += SettingsWindow_Loaded;
-        Closed += SettingsWindow_Closed;
+        Loaded += SettingsView_Loaded;
+        SizeChanged += (_, _) => ApplyResponsiveLayout();
+    }
+
+    private void ApplyResponsiveLayout()
+    {
+        if (SettingsGrid is null) return;
+        var compact = ActualWidth < 720;
+        if (_compactLayout == compact) return;
+        _compactLayout = compact;
+        SettingsGrid.ColumnDefinitions[0].Width = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(184);
+        SettingsGrid.ColumnDefinitions[1].Width = compact ? new GridLength(0) : new GridLength(44);
+        SettingsGrid.ColumnDefinitions[2].Width = compact ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        SubNavPanel.Orientation = compact ? Orientation.Horizontal : Orientation.Vertical;
+        Grid.SetColumn(SubNavPanel, 0);
+        Grid.SetRow(SubNavPanel, 0);
+        Grid.SetColumn(SettingsContentPanel, compact ? 0 : 2);
+        Grid.SetRow(SettingsContentPanel, compact ? 1 : 0);
+        SettingsContentPanel.Margin = compact ? new Thickness(0, 20, 0, 0) : new Thickness(0);
     }
 
     private void LoadControls()
@@ -66,8 +84,9 @@ public partial class SettingsWindow : Window
         _ready = true;
     }
 
-    private async void SettingsWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void SettingsView_Loaded(object sender, RoutedEventArgs e)
     {
+        ApplyResponsiveLayout();
         (DarkThemeOption.IsChecked == true ? DarkThemeOption
             : LightThemeOption.IsChecked == true ? LightThemeOption : SystemThemeOption).Focus();
         RefreshRollbackButton();
@@ -97,7 +116,7 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private void SettingsWindow_Closed(object? sender, EventArgs e)
+    public void CancelPending()
     {
         _closed = true;
         try { _updateOperation?.Cancel(); } catch (ObjectDisposedException) { }
@@ -299,7 +318,7 @@ public partial class SettingsWindow : Window
             active
                 ? $"安装 v{package.Version.Canonical} 前需要先断开当前连接，并恢复本次会话接管的 Windows 系统代理。\n安装后客户端保持断开，关闭设置后重新连接即可使用新核心；旧版本会保留供回滚。"
                 : $"将 v{package.Version.Canonical} 切换为客户端使用的核心版本，不会修改节点、密码或远端服务器。\n下次连接生效；旧版本会保留，可在设置中回滚。",
-            active ? "断开并安装" : "确认安装") { Owner = this };
+            active ? "断开并安装" : "确认安装") { Owner = Window.GetWindow(this) };
         if (confirm.ShowDialog() != true) return;
 
         var operation = BeginUpdateOperation();
@@ -362,7 +381,7 @@ public partial class SettingsWindow : Window
             active
                 ? "回滚前需要先断开当前连接，并恢复本次会话接管的 Windows 系统代理。\n回滚后客户端保持断开，下次连接使用旧核心；节点和密码不会被修改。"
                 : "将客户端切换回更新前保留的核心版本，不会修改节点、密码或远端服务器。\n回滚后下次连接生效，原版本仍保留以便再次切换。",
-            active ? "断开并回滚" : "确认回滚") { Owner = this };
+            active ? "断开并回滚" : "确认回滚") { Owner = Window.GetWindow(this) };
         if (confirm.ShowDialog() != true) return;
 
         var operation = BeginUpdateOperation();
@@ -584,8 +603,6 @@ public partial class SettingsWindow : Window
         FeedbackText.SetResourceReference(TextBlock.ForegroundProperty, isError ? "ErrorTextBrush" : "SuccessTextBrush");
     }
 
-    private void Done_Click(object sender, RoutedEventArgs e) => Close();
-
     private void OpenAppUpdate_Click(object sender, RoutedEventArgs e)
     {
         if (_viewModel is null)
@@ -593,16 +610,42 @@ public partial class SettingsWindow : Window
             ShowFeedback("当前窗口无法访问桌面程序更新服务。", true);
             return;
         }
-        var window = new AppUpdateWindow(_viewModel) { Owner = this };
+        var window = new AppUpdateWindow(_viewModel) { Owner = Window.GetWindow(this) };
         window.ShowDialog();
     }
 
-    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void SubNav_Click(object sender, RoutedEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch (InvalidOperationException) { } }
+        if (sender is not FrameworkElement { Tag: string tag }) return;
+        ConnGroup.Visibility = tag == "conn" ? Visibility.Visible : Visibility.Collapsed;
+        GeneralGroup.Visibility = tag == "general" ? Visibility.Visible : Visibility.Collapsed;
+        AboutGroup.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
+        SettingsScroll.ScrollToTop();
     }
-    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+
+    private void Logs_Click(object sender, RoutedEventArgs e)
     {
-        if (e.Key == Key.Escape) Close();
+        if (Window.GetWindow(this) is MainWindow main) main.OpenLogsWindow();
+        else if (_viewModel is not null)
+            new LogsWindow(_viewModel.Log) { Owner = Window.GetWindow(this) }.Show();
+    }
+
+    private void Diagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow main) main.OpenDiagnosticsWindow();
+        else if (_viewModel is not null)
+            new DiagnosticsWindow(_viewModel, _settings) { Owner = Window.GetWindow(this) }.Show();
+    }
+
+    /// <summary>Keeps the segmented theme control in sync with the sidebar shortcut.</summary>
+    public void SyncThemeSelection()
+    {
+        var ready = _ready;
+        _ready = false;
+        var requested = ThemeManager.RequestedTheme;
+        DarkThemeOption.IsChecked = requested == AppTheme.Dark;
+        LightThemeOption.IsChecked = requested == AppTheme.Light;
+        SystemThemeOption.IsChecked = requested == AppTheme.System;
+        _ready = ready;
     }
 }

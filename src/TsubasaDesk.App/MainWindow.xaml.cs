@@ -4,6 +4,7 @@ using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using TsubasaDesk.App.ViewModels;
@@ -26,7 +27,7 @@ public partial class MainWindow : Window
     private bool _isSessionEnding;
     private bool _lastToastError;
     private LogsWindow? _logsWindow;
-    private SettingsWindow? _settingsWindow;
+    private SettingsView? _settingsView;
     private DiagnosticsWindow? _diagnosticsWindow;
     private SubscriptionWindow? _subscriptionWindow;
     private NodeTestWindow? _nodeTestWindow;
@@ -38,6 +39,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _networkDebounceTimer;
     private readonly bool _startHidden;
     private string _networkReason = "网络环境发生变化";
+    private string _externalNetworkSignature = "";
+    private bool _networkAvailable;
     private string _lastTrayText = "";
     private bool _exitingFromTray;
     private bool _powerEventsSubscribed;
@@ -51,6 +54,7 @@ public partial class MainWindow : Window
         _settingsStore = settingsStore;
         _settings = loadedSettings ?? _settingsStore.Load();
         if (ThemeManager.RequestedTheme != _settings.Theme) ThemeManager.Apply(_settings.Theme);
+        UpdateWindowIcon();
         _startup = CreateStartupRegistration();
         if (Application.Current is not null) Application.Current.SessionEnding += OnSessionEnding;
         ThemeManager.ThemeChanged += OnThemeChanged;
@@ -63,6 +67,12 @@ public partial class MainWindow : Window
         }
         DataContext = _vm;
         _vm.Notice += ShowToast;
+        _settingsView = new SettingsView(_settingsStore, _startup, _settings, _vm);
+        SettingsHost.Content = _settingsView;
+        RunPanel.HistoryRequested += (_, _) => History_Click(this, new RoutedEventArgs());
+        RunPanel.DiagnosticsRequested += (_, _) => Diagnostics_Click(this, new RoutedEventArgs());
+        RunPanel.ImportRequested += (_, _) => ImportLink_Click(this, new RoutedEventArgs());
+        RunPanel.ManualRequested += (_, _) => AddManual_Click(this, new RoutedEventArgs());
         _trayMenu = new Forms.ContextMenuStrip
         {
             ShowImageMargin = false,
@@ -85,6 +95,10 @@ public partial class MainWindow : Window
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast.Visibility = Visibility.Collapsed; };
         _networkDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _networkDebounceTimer.Tick += OnNetworkDebounceTick;
+        try { _externalNetworkSignature = CaptureExternalNetworkSignature(); }
+        catch (NetworkInformationException) { }
+        try { _networkAvailable = NetworkInterface.GetIsNetworkAvailable(); }
+        catch (NetworkInformationException) { }
         SubscribeNetworkMonitors();
         Loaded += OnLoaded;
         if (!string.IsNullOrWhiteSpace(initialLink)) _ = HandleStartupLinkAsync(initialLink);
@@ -111,6 +125,8 @@ public partial class MainWindow : Window
         _trayIcon.Visible = true;
         _vm.Log.Info($"系统托盘图标已启用：{_trayIcon.Visible}；图标 {_trayIconImage.Width}×{_trayIconImage.Height}，句柄 {_trayIconImage.Handle}。");
         UpdateTrayText();
+        UpdateThemeToggle();
+        UpdateResponsiveLayout();
         if (_startHidden)
         {
             Opacity = 1;
@@ -170,16 +186,64 @@ public partial class MainWindow : Window
 
     private void OnNetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e)
     {
-        if (e.IsAvailable) QueueNetworkReconnect("网络连接已恢复");
+        if (!e.IsAvailable)
+        {
+            _networkAvailable = false;
+            return;
+        }
+        // A TUN adapter appearing while the physical network is already available
+        // must not look like a fresh network connection and restart the tunnel.
+        if (_networkAvailable) return;
+        _networkAvailable = true;
+        QueueNetworkReconnect("网络连接已恢复");
     }
 
     private void OnNetworkAddressChanged(object? sender, EventArgs e)
     {
         try
         {
+            var signature = CaptureExternalNetworkSignature();
+            var previous = _externalNetworkSignature;
+            _externalNetworkSignature = signature;
+            if (string.Equals(signature, previous, StringComparison.Ordinal))
+            {
+                // Creating/removing the TUN adapter changes routes and DNS and raises
+                // NetworkAddressChanged. That is our own connection, not a new network.
+                try { Dispatcher.BeginInvoke(new Action(() => _vm.Log.Info("已忽略 TUN 自身配置变更触发的网络地址变化。"))); }
+                catch (Exception) { }
+                return;
+            }
             if (NetworkInterface.GetIsNetworkAvailable()) QueueNetworkReconnect("网络地址发生变化");
         }
         catch (NetworkInformationException) { }
+    }
+
+    /// <summary>
+    /// Stable view of the host's adapters except the TUN adapter owned by Yamabiko.
+    /// DNS, routes and addresses of TsubasaDesk itself must not count as a new network.
+    /// </summary>
+    private static string CaptureExternalNetworkSignature()
+    {
+        var parts = new List<string>();
+        foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (string.Equals(adapter.Name, "TsubasaDesk", StringComparison.OrdinalIgnoreCase)) continue;
+            try
+            {
+                var properties = adapter.GetIPProperties();
+                var addresses = properties.UnicastAddresses.Select(a => a.Address.ToString()).OrderBy(s => s, StringComparer.Ordinal);
+                var gateways = properties.GatewayAddresses.Select(g => g.Address.ToString()).OrderBy(s => s, StringComparer.Ordinal);
+                var dns = properties.DnsAddresses.Select(a => a.ToString()).OrderBy(s => s, StringComparer.Ordinal);
+                parts.Add($"{adapter.Id}|{(int)adapter.OperationalStatus}|{adapter.NetworkInterfaceType}|" +
+                          $"{string.Join(",", addresses)}|{string.Join(",", gateways)}|{string.Join(",", dns)}");
+            }
+            catch (NetworkInformationException)
+            {
+                parts.Add(adapter.Id + "|unreadable");
+            }
+        }
+        parts.Sort(StringComparer.Ordinal);
+        return string.Join("\n", parts);
     }
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
@@ -214,7 +278,9 @@ public partial class MainWindow : Window
     {
         try
         {
-            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/logo.ico"));
+            // The tray follows the Windows notification area, not the app palette;
+            // the dark tile keeps the white feather legible on both taskbar themes.
+            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/logo-dark.ico"));
             if (resource?.Stream is not null)
             {
                 using var stream = resource.Stream;
@@ -223,6 +289,27 @@ public partial class MainWindow : Window
         }
         catch (Exception) { /* Fall back to the standard Windows icon if resources are unavailable. */ }
         return (Drawing.Icon)Drawing.SystemIcons.Application.Clone();
+    }
+
+    private void UpdateWindowIcon()
+    {
+        try
+        {
+            var resource = ThemeManager.Current == AppTheme.Light ? "Assets/logo.ico" : "Assets/logo-dark.ico";
+            var decoder = new IconBitmapDecoder(
+                new Uri($"pack://application:,,,/TsubasaDesk;component/{resource}", UriKind.Absolute),
+                BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            // Window.Icon holds one bitmap and uses it for both the taskbar and
+            // Alt-Tab sizes. Start from the 256px frame instead of the small
+            // first frame so Windows has enough detail at every display scale.
+            var icon = decoder.Frames.OrderByDescending(frame => frame.PixelWidth).First();
+            icon.Freeze();
+            Icon = icon;
+        }
+        catch (Exception ex)
+        {
+            App.LogError("WindowIcon", ex);
+        }
     }
 
     private void OnTrayMouseClick(object? sender, Forms.MouseEventArgs e)
@@ -402,7 +489,9 @@ public partial class MainWindow : Window
 
     private void CopyLink_Click(object sender, RoutedEventArgs e) => _vm.CopySelectedLink();
 
-    private void Logs_Click(object sender, RoutedEventArgs e)
+    private void Logs_Click(object sender, RoutedEventArgs e) => OpenLogsWindow();
+
+    internal void OpenLogsWindow()
     {
         if (_logsWindow is not null)
         {
@@ -415,7 +504,9 @@ public partial class MainWindow : Window
         _logsWindow.Show();
     }
 
-    private void Diagnostics_Click(object sender, RoutedEventArgs e)
+    private void Diagnostics_Click(object sender, RoutedEventArgs e) => OpenDiagnosticsWindow();
+
+    internal void OpenDiagnosticsWindow()
     {
         if (_diagnosticsWindow is not null)
         {
@@ -480,13 +571,6 @@ public partial class MainWindow : Window
         _historyWindow.Show();
     }
 
-    private void Telemetry_Click(object sender, RoutedEventArgs e)
-    {
-        if (_vm.SelectedProfile is not null) _vm.IsTelemetryViewActive = true;
-    }
-
-    private void Telemetry_BackRequested(object? sender, EventArgs e) => _vm.IsTelemetryViewActive = false;
-
     private void BackupNode_Click(object sender, RoutedEventArgs e)
     {
         if (_vm.SelectedProfile is null) return;
@@ -495,19 +579,6 @@ public partial class MainWindow : Window
     }
 
     private async void ToggleConnection_Click(object sender, RoutedEventArgs e) => await _vm.ToggleConnectionAsync();
-
-    private void Settings_Click(object sender, RoutedEventArgs e)
-    {
-        if (_settingsWindow is not null)
-        {
-            if (_settingsWindow.WindowState == WindowState.Minimized) _settingsWindow.WindowState = WindowState.Normal;
-            _settingsWindow.Activate();
-            return;
-        }
-        _settingsWindow = new SettingsWindow(_settingsStore, _startup, _settings, _vm) { Owner = this };
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-        _settingsWindow.ShowDialog();
-    }
 
     private void ShowToast(string message, bool isError)
     {
@@ -536,7 +607,93 @@ public partial class MainWindow : Window
 
     private void OnThemeChanged(object? sender, EventArgs e)
     {
+        UpdateWindowIcon();
         if (Toast.Visibility == Visibility.Visible) ApplyToastBrushes();
+        UpdateThemeToggle();
+        _settingsView?.SyncThemeSelection();
+    }
+
+    private void Nav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse<MainPage>(tag, true, out var page))
+            SetPage(page);
+    }
+
+    private void SetPage(MainPage page)
+    {
+        _vm.SetPage(page);
+        RunNav.IsChecked = page == MainPage.Run;
+        NodesNav.IsChecked = page == MainPage.Nodes;
+        SettingsNav.IsChecked = page == MainPage.Settings;
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or System.Windows.Controls.PasswordBox) return;
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        var page = e.Key switch
+        {
+            Key.D1 or Key.NumPad1 => MainPage.Run,
+            Key.D2 or Key.NumPad2 => MainPage.Nodes,
+            Key.D3 or Key.NumPad3 => MainPage.Settings,
+            _ => (MainPage?)null
+        };
+        if (page is null) return;
+        e.Handled = true;
+        SetPage(page.Value);
+    }
+
+    private void ThemeToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var next = ThemeManager.Current == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark;
+        _settings.Theme = next;
+        try
+        {
+            ThemeManager.Apply(next);
+            _settingsStore.Save(_settings);
+        }
+        catch (Exception ex)
+        {
+            App.LogError("Theme.Toggle", ex);
+            ShowToast("主题已切换，但无法写入本机设置。", true);
+        }
+        UpdateThemeToggle();
+        _settingsView?.SyncThemeSelection();
+    }
+
+    private void UpdateThemeToggle()
+    {
+        if (ThemeToggleLabel is null) return;
+        var dark = ThemeManager.Current == AppTheme.Dark;
+        ThemeToggleLabel.Text = "深色模式";
+        ThemeToggleState.Text = dark ? "开" : "关";
+        ThemeToggleButton.ToolTip = dark ? "切换到浅色主题" : "切换到深色主题";
+    }
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateResponsiveLayout();
+
+    private void UpdateResponsiveLayout()
+    {
+        if (SidebarColumn is null || ContentHost is null) return;
+        var compact = ActualWidth < 960;
+        SidebarColumn.Width = new GridLength(compact ? 62 : 232);
+        SidebarRoot.Margin = compact ? new Thickness(6, 16, 6, 12) : new Thickness(14, 22, 14, 16);
+        WordmarkPanel.Margin = compact ? new Thickness(0) : new Thickness(10, 0, 0, 0);
+        WordmarkPanel.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+        WordmarkText.Text = compact ? "T" : "TSUBASA";
+        WordmarkText.FontSize = compact ? 18 : 17;
+        WordmarkSub.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var label in new[] { RunNavLabel, NodesNavLabel, SettingsNavLabel })
+            label.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var hint in new[] { RunNavKbd, NodesNavKbd, SettingsNavKbd })
+            hint.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        SideStatusPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ThemeToggleLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ThemeToggleState.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        PageSubtitleText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        StatusPill.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        ContentHost.Padding = compact ? new Thickness(16, 20, 16, 24) : new Thickness(30, 26, 30, 30);
+        NodeListColumn.Width = new GridLength(ActualWidth < 1024 ? 300 : 340);
     }
 
     private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e) => _isSessionEnding = true;
@@ -565,14 +722,14 @@ public partial class MainWindow : Window
         {
             RootBorder.Margin = new Thickness(0);
             RootBorder.CornerRadius = new CornerRadius(0);
-            RootBorder.BorderThickness = new Thickness(0);
+            RootBorder.BorderThickness = new Thickness(1);
             MaximizeGlyph.Text = "\uE923";
         }
         else
         {
             RootBorder.Margin = new Thickness(0);
             RootBorder.CornerRadius = new CornerRadius(0);
-            RootBorder.BorderThickness = new Thickness(0);
+            RootBorder.BorderThickness = new Thickness(1);
             MaximizeGlyph.Text = "\uE922";
         }
     }
@@ -602,6 +759,7 @@ public partial class MainWindow : Window
         _vm.Notice -= ShowToast;
         _vm.PropertyChanged -= OnViewModelPropertyChanged;
         ThemeManager.ThemeChanged -= OnThemeChanged;
+        _settingsView?.CancelPending();
         if (Application.Current is not null) Application.Current.SessionEnding -= OnSessionEnding;
         _vm.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _trayIcon.MouseClick -= OnTrayMouseClick;
