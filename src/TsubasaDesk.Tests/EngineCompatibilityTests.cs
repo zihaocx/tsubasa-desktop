@@ -18,7 +18,7 @@ public sealed class EngineCompatibilityTests
     }
 
     [Fact]
-    public void An_unknown_or_missing_core_version_uses_the_bundled_313_behavior()
+    public void An_unknown_or_missing_core_version_uses_the_bundled_behavior()
     {
         Assert.False(EngineCompatibility.ShouldWriteObfsPrefix(null));
     }
@@ -39,12 +39,12 @@ public sealed class EngineCompatibilityTests
     }
 
     [Fact]
-    public void Missing_local_version_means_the_bundled_313_core()
+    public void Missing_local_version_means_the_bundled_core()
     {
         var notice = EngineCompatibility.ServerCoreNotice("312.25", "");
 
         Assert.NotNull(notice);
-        Assert.Contains("313.71", notice);
+        Assert.Contains("314.75", notice);
     }
 
     [Theory]

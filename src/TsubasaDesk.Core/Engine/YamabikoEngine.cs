@@ -149,7 +149,7 @@ public sealed class YamabikoEngine : IEngineSession, IAsyncDisposable
             publicPort = FindAvailablePort(1080, 1080..1090);
             upstreamPort = smartRouting ? FindAvailablePort(0, 0..1) : publicPort;
             controlPort = FindAvailablePort(0, 0..1);
-            // The supervisor may launch either the bundled 313.71 core or an
+            // The supervisor may launch either the bundled 314.75 core or an
             // older managed core selected by rollback. Version-dependent TOML
             // keeps both working without an extra user setting.
             var coreVersion = await EngineUpdateService.ProbeExecutableAsync(_binaryPath);

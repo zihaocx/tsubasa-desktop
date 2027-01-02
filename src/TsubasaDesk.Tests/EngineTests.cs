@@ -39,7 +39,7 @@ public sealed class EngineTests
             Assert.True(engine.IsActive);
             var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
             Assert.True(running.Phase == EnginePhase.Running, $"Expected running engine, got {running.Phase}: {running.Error}");
-            Assert.Equal("313.71", running.ControlVersion);
+            Assert.Equal("314.75", running.ControlVersion);
             Assert.Matches(new Regex(@"^127\.0\.0\.1:\d+$"), running.ProxyAddress);
             Assert.False(running.Secured, "A discarded endpoint must never be reported as a protected tunnel.");
             Assert.False(running.SmartRouting);
@@ -174,7 +174,7 @@ public sealed class EngineTests
             await engine.StartAsync(profile);
             var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
             Assert.True(running.Phase == EnginePhase.Running, $"{running.Phase}: {running.Error}");
-            Assert.Equal("313.71", running.ControlVersion);
+            Assert.Equal("314.75", running.ControlVersion);
             Assert.False(running.Secured);
             var generated = await File.ReadAllTextAsync(configPath);
             // The engine rewrites defaults and tunnel ports in place. Acceptance by
@@ -206,7 +206,7 @@ public sealed class EngineTests
             await engine.StartAsync(profile);
             var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
             Assert.True(running.Phase == EnginePhase.Running, $"{running.Phase}: {running.Error}");
-            Assert.Equal("313.71", running.ControlVersion);
+            Assert.Equal("314.75", running.ControlVersion);
             var generated = await File.ReadAllTextAsync(configPath);
             Assert.Matches("transport\\s*=\\s*\"udp\"", generated);
             Assert.Matches("look\\s*=\\s*\"quic\"", generated);
@@ -239,7 +239,7 @@ public sealed class EngineTests
             await engine.StartAsync(profile);
             var running = await WaitForAsync(engine, s => s.Phase is EnginePhase.Running or EnginePhase.Faulted);
             Assert.True(running.Phase == EnginePhase.Running, $"{running.Phase}: {running.Error}");
-            Assert.Equal("313.71", running.ControlVersion);
+            Assert.Equal("314.75", running.ControlVersion);
             var generated = await File.ReadAllTextAsync(configPath);
             Assert.Matches("transport\\s*=\\s*\"udp\"", generated);
             Assert.Matches("look\\s*=\\s*\"quic\"", generated);
@@ -304,7 +304,7 @@ public sealed class EngineTests
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(0, process.ExitCode);
-        Assert.Contains("313.71", stdout + stderr);
+        Assert.Contains("314.75", stdout + stderr);
     }
 
     [Fact]

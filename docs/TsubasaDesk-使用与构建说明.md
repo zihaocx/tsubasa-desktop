@@ -1,4 +1,4 @@
-# Tsubasa Desk 1.1.3
+# Tsubasa Desk 1.1.4
 
 一个面向 Windows 的轻量 Yamabiko 桌面客户端。界面使用 WPF 重建，网络核心直接使用上游 `yamabiko.exe`，没有重写协议，也没有捆绑旧版 Yamabiko GUI。
 
@@ -31,7 +31,7 @@
 
 - **黑白极简三页界面**：默认 1240×780；44px 标题栏、232px 侧栏、66px 工具栏；左侧为「运行 / 节点 / 设置」（Ctrl+1/2/3）。同一套中性色 token 支持浅色、深色与跟随系统；深色时面板与选中行反转为浅底黑字。窄窗口时侧栏收为图标栏、运行页单列与指标 2×2、设置分类横排。
 
-- **官方节点链接导入**：按 Yamabiko 313.71 规则解析官方客户端／服务端 `tsubasa://` 直接节点链接。支持 `udp`、`faketcp`、`faketcp-auto`、`obfs=tls|none`、`look=quic`（UDP 或 faketcp-auto）、`look=tls`（仅 faketcp）、客户端隧道 IPv4 CIDR、百分号编码的密码与节点名，以及聊天软件折行的链接。只写 `look=quic`、没有 `sni` 的旧链接与 Android v1.0.16 一样使用 `www.cloudflare.com`；已有站点不覆盖。313.05 点名 `www.google.com`、`www.youtube.com`、`www.facebook.com` 可能让连接停住三分钟，导入预览与编辑器会给出警告。旧 `transport=tcp` 作为 UDP 读取，旧 `tcp + look=tls` 链接迁移为 `udp + look=quic`；旧 `tcp-sni` 不再输出。`faketcp`/`faketcp-auto` 需要管理员和 WinDivert，不支持的组合会拒绝。`also=` 校验但暂不启用；`via` 和纯 IPv6 内网地址仍拒绝。
+- **官方节点链接导入**：按 Yamabiko 314.75 规则解析官方客户端／服务端 `tsubasa://` 直接节点链接。支持 `udp`、`faketcp`、`faketcp-auto`、`obfs=tls|none`、`look=quic`（UDP 或 faketcp-auto）、`look=tls`（仅 faketcp）、客户端隧道 IPv4 CIDR、百分号编码的密码与节点名，以及聊天软件折行的链接。只写 `look=quic`、没有 `sni` 的旧链接与 Android v1.0.16 一样使用 `www.cloudflare.com`；已有站点不覆盖。313.05 点名 `www.google.com`、`www.youtube.com`、`www.facebook.com` 可能让连接停住三分钟，导入预览与编辑器会给出警告。旧 `transport=tcp` 作为 UDP 读取，旧 `tcp + look=tls` 链接迁移为 `udp + look=quic`；旧 `tcp-sni` 不再输出。`faketcp`/`faketcp-auto` 需要管理员和 WinDivert，不支持的组合会拒绝。`also=` 校验但暂不启用；`via` 和纯 IPv6 内网地址仍拒绝。
 - **兼容备份链接**：继续解析 `tsubasa://import/v1/` Base64 JSON 分享链接；读取 Android 一键脚本新字段 `lookName`（映射为 `sni`，`sni` 存在时优先）、`serverCore` 与 `serverPorts`（0–64），并在节点详情/诊断脱敏配置中显示服务端核心与端口组。旧版 JSON 缺少 `lookName` 时按 Android v1.0.16 的规则回退到 `www.cloudflare.com`。复制节点仍导出这种格式，以保留 FEC、MTU、DNS 等桌面端高级参数及新字段。
 - **手动配置**：节点名、多个入口（每行一个）、密码、UDP／Fake-TCP／Fake-TCP 自动、FEC、普通 TLS 混淆、QUIC 或 TLS 流量伪装及伪装站点（`lookName`）、分组大小及并发路径等。QUIC/TLS 伪装与 TLS 混淆在界面中二选一；选择 Fake-TCP 时会提示管理员、WinDivert 与反作弊风险。旧节点库中的 `tcp` 会被读取为 UDP，`tcp + look=tls` 会迁移为 `udp + look=quic`，不会写回旧传输名称。
 - **节点管理**：选择、编辑、重命名、复制备份链接、删除；切换和变更即时保存。多入口节点作为同一个节点导入。
@@ -40,7 +40,7 @@
 - **订阅与批量导入**：订阅解析参考上游 `subscribe` 语义：去空白的 Base64 包装先解码，再逐行解析以 `tsubasa` 开头的官方链接；同时接受本客户端 `tsubasa://import/v1/…` 备份链接。正文上限 4 MB、最多 4096 个节点，无效行跳过并计数；完全无可用链接时报错。订阅刷新按「名称 + 服务器地址」指纹复用本地节点 Id，保留每节点「自动系统代理 / 绕过大陆」本地偏好，同步凭据、传输与伪装参数并移除已下线节点。批量粘贴只导入节点，不保存订阅来源。订阅 URL 与映射存放在同一 DPAPI 加密节点库中，不会写入分享链接。
 - **节点检测**：依次为每个本机节点创建独立 `runtime-tests` 运行时目录和 `YamabikoEngine`，不接管系统代理；等待 `secured=true`（默认最多 12 秒）后读取核心 RTT/丢包并等待统计刷新，再经该临时本地代理访问公开 IP 回显服务。停止/关闭/取消会停止核心并删除临时配置；任一节点失败不阻断其余节点。检测过程中若出口不可访问或节点不可达，会显示超时或错误原因。
 - **备用节点自动故障切换**：每个主节点最多配置一个本地备用节点（不可指向自身，删除节点时清理引用）。只有自动重连已开启且一轮自动重试 3 次全部失败时，才切换到备用节点并重置重试预算；已经失败的节点集合用于防止节点互相备用形成死循环。手动连接/选择节点、稳定运行 30 秒或网络环境变化会清除本轮故障记录；备用关系只保存本机加密节点库，不写入分享链接。
-- **连接监督**：以独立子进程启动并监控 Yamabiko 313.71。运行页与节点详情在核心报告运行状态后显示真实延迟；界面保留核心版本信息；只在加密会话就绪（`secured=true`）后显示可用代理地址。握手阶段会明确显示等待态，不会把尚未监听的地址冒充为可用代理。连接前会读取所选核心版本：313.05 及之后的 `[obfs]` 不再写已废弃的 `prefix`；回滚到 313.05 之前的核心时仍保留旧版显式前缀。313.33 起停止核心时优先请求配置旁由核心创建的 `yamabiko.sock`；没有该 socket 时回退到 TCP `/quit`，再以进程终止兜底。
+- **连接监督**：以独立子进程启动并监控 Yamabiko 314.75。运行页与节点详情在核心报告运行状态后显示真实延迟；界面保留核心版本信息；只在加密会话就绪（`secured=true`）后显示可用代理地址。握手阶段会明确显示等待态，不会把尚未监听的地址冒充为可用代理。连接前会读取所选核心版本：313.05 及之后的 `[obfs]` 不再写已废弃的 `prefix`；回滚到 313.05 之前的核心时仍保留旧版显式前缀。313.33 起停止核心时优先请求配置旁由核心创建的 `yamabiko.sock`；没有该 socket 时回退到 TCP `/quit`，再以进程终止兜底。
 - **连接核心更新与回滚**：固定查询上游 `AFK-in-RL/yamabiko` 的正式 Release，识别 `yamabiko-<版本>-windows-amd64.zip` 与 `SHA256SUMS-<版本>`，能保留 `313.05` 这类官方补零版号，只接受官方域名 HTTPS 重定向。下载时限制元数据、校验文件、压缩包及可执行文件体积，核对 GitHub 资产摘要和 SHA256SUMS，再将白名单载荷（核心、Wintun、许可证及说明）提取到隔离目录并用核心自身 `-version` 复核。官方包内的 GUI、Flutter 运行库与资源文件不在允许列表内；仍由 Desk 自己负责下载、版本选择与回滚，不启用核心内置的自动更新或 Windows 服务。激活每个核心版本目录时会自动补齐随包 WinDivert 2.2.2 x64 文件，确保升级或回滚后的 `yamabiko.exe` 同目录文件完整。下载或校验失败不修改当前版本；切换只在用户确认后执行，已有连接会先安全断开。旧版本保留，支持失败后的重试、首装后的回滚及再次切换。该功能只升级随客户端使用的连接核心，不会更新 `TsubasaDesk.exe` 本身，也不会替换节点或系统代理设置。
 - **自动系统代理**：仅在实际连接期间、核心就绪后接管当前用户的 Windows 系统代理（WinINET/Internet Settings），不对其他用户或需要管理员权限的系统范围做修改。连接前备份原代理开关、服务器、绕过列表和自动配置脚本项；本地地址默认绕过代理。
 - **可选 TUN 全流量**：设置 → 连接 → 连接方式选择后，管理员引擎宿主以官方核心的 adapter 模式创建 `TsubasaDesk` Wintun 适配器，配置 DNS 和路由；不启动本地 SOCKS 前端，也不修改系统代理。只支持规则分流或全局代理；规则分流把自定义规则转换为上游 `rules`（最具体命中）和 `domestic="cn"`，不保证与系统代理模式的本地规则结果相同。IPv6 只支持 `block`（屏蔽）或 `direct`（绕过），不支持经隧道。正常断开/退出时由核心清理；检测到残留适配器时诊断和一键修复会提示重新连接或重启。连接前若系统代理已启用（非本应用管理）或存在其它已知 VPN/Wintun 适配器，会拒绝启动并保持现状；不会修改 v2rayN 等程序的设置。切换系统代理/TUN 需先断开连接。
@@ -59,7 +59,7 @@
 - **关闭行为**：可选择关闭主窗口时「最小化窗口」（默认）或「直接退出」。最小化后程序和隧道保持运行，可从任务栏恢复；选择直接退出会停止正在运行的连接、恢复系统代理并清理临时运行配置。点击「断开连接」仍然只断开网络，不退出应用。
 - **界面**：深色/浅色/跟随系统主题、可拖动标题栏、最小化/最大化、节点列表、延迟、丢包、上下行流量、核心状态及提示消息；设置窗口采用清晰的卡片分组、自绘单选与开关控件。
 - **链路历史**：本次运行内存中最多保留 450 个样本（连接就绪后约每 2 秒采样 RTT/丢包/累计字节）和 120 条事件；自绘折线图显示 RTT、丢包、累计流量，并列出连接成功、手动连接/断开、自动重连、网络变化、核心异常、健康检查失败、故障切换、一键修复等事件。断开后历史保留到程序退出，重启清空。
-- **运行页（原实时遥测）**：启动后的「运行」页固定展示当前延迟、最低延迟、本机采样 RTT 波动、官方线路分与健康等级、入向线路丢包（核心 `loss_pct` 估计）、数据报 FEC 补回、原始丢包（FEC 前）、传输通道与最大线载荷。每 2 秒读取官方 Yamabiko 313.71 `/status`；速率图为上下行双线（最近 48 个采样区间），并保留累计流量、数据报已交付数（核心返回数据报计数时）、运行时长与估算带宽；多路径轨道显示状态、质量条、RTT、发送丢包与接收丢包。未连接或握手未完成时显示真实占位，不伪造数值；服务端核心低于本地时显示不阻断连接的升级提示。官方 313.71 的 `delivered`/`recovered` 只统计链路层数据报；TCP 流由 Yamabiko 流层自行修复且 `/status` 不提供其补回数，所以没有数据报计数时显示 `—` 和「TCP 流不计入此数」，不把 TCP 流显示为 0 包补回。原始丢包仅按官方 `paths` 的 `loss`/`loss_in` 汇总，不提供或伪造官方 CLI 没有的“应用层丢包”、精确 RTTVar、本地体验分或流层 FEC 重建数。
+- **运行页（原实时遥测）**：启动后的「运行」页固定展示当前延迟、最低延迟、本机采样 RTT 波动、官方线路分与健康等级、入向线路丢包（核心 `loss_pct` 估计）、数据报 FEC 补回、原始丢包（FEC 前）、传输通道与最大线载荷。每 2 秒读取官方 Yamabiko 314.75 `/status`；速率图为上下行双线（最近 48 个采样区间），并保留累计流量、数据报已交付数（核心返回数据报计数时）、运行时长与估算带宽；多路径轨道显示状态、质量条、RTT、发送丢包与接收丢包。未连接或握手未完成时显示真实占位，不伪造数值；服务端核心低于本地时显示不阻断连接的升级提示。官方 314.75 的 `delivered`/`recovered` 只统计链路层数据报；TCP 流由 Yamabiko 流层自行修复且 `/status` 不提供其补回数，所以没有数据报计数时显示 `—` 和「TCP 流不计入此数」，不把 TCP 流显示为 0 包补回。原始丢包仅按官方 `paths` 的 `loss`/`loss_in` 汇总，不提供或伪造官方 CLI 没有的“应用层丢包”、精确 RTTVar、本地体验分或流层 FEC 重建数。
 - **一键修复**：仅在未连接（或跳过连接中项目）时安全执行：若有残留代理备份先按原备份恢复；否则仅当 `ProxyEnable=1` 且系统代理全是 `127.0.0.1/localhost/::1` 上 1080–1090 端口、同时无对应回环监听时，把 `ProxyEnable` 置 0（保留其他字段）；清理空闲的 `runtime` 临时文件与 `runtime-tests` 子目录；检查 1080–1090 回环端口占用（被占用时提示自动回退端口，全部占用则报告需处理）；解析公开域名探测 DNS（不修改 DNS 或适配器设置）。结果写入日志并追加到脱敏诊断报告。
 - **统一品牌**：采用正式的产品标志，覆盖侧栏、空状态、导入与编辑窗口、应用内窗口图标以及可执行文件图标。
 
@@ -81,7 +81,7 @@
 | --- | --- |
 | `TsubasaDesk.exe` | 客户端主程序 |
 | `D3DCompiler_47_cor3.dll`、`PenImc_cor3.dll`、`PresentationNative_cor3.dll`、`vcruntime140_cor3.dll`、`wpfgfx_cor3.dll` | WPF / .NET 原生运行库，与原程序放在同一目录 |
-| `engine/yamabiko.exe` | 上游 Yamabiko 313.71 核心 |
+| `engine/yamabiko.exe` | 上游 Yamabiko 314.75 核心 |
 | `engine/wintun.dll` | 上游核心使用的虚拟网卡驱动库 |
 | `engine/WinDivert.dll`、`engine/WinDivert64.sys`、`engine/WinDivert-LICENSE.txt` | WinDivert 2.2.2 x64 的 Fake-TCP 运行库、已签名驱动和 LGPL/GPL 双许可文本 |
 | `engine/LICENSE`、`engine/NOTICE`、`engine/README.md`、`engine/THIRD-PARTY-LICENSES.txt` | 上游许可证与说明 |
@@ -95,7 +95,7 @@
 - `src/TsubasaDesk.Core`：节点模型、分享链接编解码、DPAPI 存储、Yamabiko TOML 生成、进程监督、系统代理管理、日志脱敏、本地分流代理及官方核心更新校验与版本切换。
 - `src/TsubasaDesk.App`：WPF 界面、MVVM、转换器及运行日志窗口。
 - `src/TsubasaDesk.Tests`：xUnit 自动化测试。
-- `third_party/yamabiko`：固定版本的 Yamabiko 313.71 及许可证。
+- `third_party/yamabiko`：固定版本的 Yamabiko 314.75 及许可证。
 - `branding` 与 `scripts/generate-brand-assets.py`：用户提供的黑白羽片图标套装、品牌展示图和多尺寸 Windows ICO。
 - `scripts/update-routing-data.py` 与 `src/TsubasaDesk.Core/Routing/routing-data.tsv.gz`：从 v2fly 格式的 `geosite.dat`、`geoip-only-cn-private.dat` 提取并压缩内置的白名单规则。
 
@@ -135,10 +135,11 @@ python scripts\generate-brand-assets.py
 - v1.0.0 加入 TUN 与 Fake-TCP。TUN 生成的配置（含规则映射与 IPv6 阻断/直连）已由真实 313.05 核心的 `-check` 接受，未启动/未改写真实路由；管理员宿主已用实际子进程和本地丢弃地址验证启动、停止、再次启动时复用、核心与宿主退出后无残留。v1.0.1 修复了旧 WinDivert 服务导致 Fake-TCP 卡住的问题，随后用真实节点验证 `faketcp` + `look=tls` 握手成功；TUN 的实网网卡/路由/DNS 接管在 v1.1.0 时仍未实网验证；随后已在 v1.1.1 完成实网验收（见下）。
 - v1.0.2 将随包核心更新为官方 313.71（zip SHA-256 `54285a1c…68ab7`，与官方 SHA256SUMS 核对一致）。真实 313.71 接受生成的普通 UDP/QUIC、旧 TCP+TLS 迁移、TUN、Fake-TCP 与 `faketcp-auto` 配置；管理员宿主用真实 `TsubasaDesk.exe --engine-host` 对 313.71 完成启动／停止／重新启动且无残留；隔离运行 `YamabikoEngine` 使用本机已保存节点验证真实 UDP 连接，约 0.73 秒 `secured`，SOCKS5 CONNECT 成功并收到 HTTP 204，停止后运行目录为空。隔离更新测试完成 `313.05 → 313.71` 的官方下载、SHA-256／资产摘要／白名单载荷校验与回滚。停止核心时优先请求配置旁由核心创建的 `yamabiko.sock`，旧核或无法创建 socket 的主机继续使用 TCP `/quit`。本机 Windows 未能创建 AF_UNIX socket（WSAEACCES），313.71 自动回退 TCP 并成功退出；Unix socket 成功路径由隔离 HTTP 测试覆盖，尚未在另一台支持 AF_UNIX 的 Windows 上实机验证。TUN 实网验收仍未完成。
 - v1.1.1 修复本机 TUN 实网验收发现的自动重连循环：TUN 自身创建网卡/路由/DNS 触发的网络地址事件被误当网络变化，约 3 秒后重启隧道。网络监听现在排除 TsubasaDesk 适配器并比较其余网络指纹，只有真实变化立即重连。真实节点规则分流 + TUN 实测 60+ 秒稳定，gstatic/cloudflare 直连 HTTP 204，断开后适配器/核心/路由清理完成且直连恢复。
+- v1.1.4 将随包核心从 313.71 跟进到官方 Yamabiko 314.75（官方 Windows zip SHA-256 `7a5b782190d986ff0327926aedd299719756c9d2d1ce0ce25b35536e96e31361`，包内 `yamabiko.exe` SHA-256 `022e7bd2dc24b80051c9ba87a4a74a359de65f4355a0bcdf91d9caf7eac4a94c`）。只替换运行时白名单中的核心、许可证、说明与示例；官方 GUI/Flutter、Android 包和新增高级功能不进入客户端。真实更新测试完成 `313.71 → 314.75 → 313.71`；管理员宿主加载 314.75 启停重启无残留；隔离真实节点 UDP 约 642 ms `secured=true`、SOCKS5 0、HTTP 204。Release 278 项测试通过，Debug/Release 构建 0 警告。
 - v1.1.3 修正运行页遥测口径：Yamabiko 313.71 默认的 TCP stream 层自行修复丢包，其重建数不在 `/status.stats.delivered|recovered` 中；界面把「FEC 补回」改为「数据报 FEC 补回」，TCP 流模式下显示 `—` 并说明不计入，同时把「已交付 0 包」改为不误导的「数据报交付 —」。`loss_pct` 在 313.71 是入向线路丢包估计而非 FEC 后残余，界面改名为「入向线路丢包」并改用 1% 的线路告警阈值。Release 278 项测试通过，UI 预览断言覆盖零数据报、无流量、FEC 计数正常和告警阈值；未改连接或核心逻辑。
 - v1.1.2 换用用户提供的黑白线描羽片图标套装：从套装多尺寸 PNG 生成多帧 ICO，统一 EXE/快捷方式、窗口/任务栏、托盘、导入/编辑窗口抬头的标志；图标随浅/深主题切换，Release 278 项测试通过，并检查了编译 EXE 的 16/32/48/256 像素图标。没有改连接方式、系统代理、TUN、Fake-TCP 或设置逻辑。
 - v1.1.0 用合成节点数据离屏渲染实际 `MainWindow`，检查 1240×780 浅／深色、1000×720、760×600 下的运行／节点／设置三页、空节点和未连接占位；进程内点击冒烟验证主导航、设置二级分类、侧栏主题开关与设置持久化。自动化为 278 项通过；核心仍为 313.71，网络、TUN、Fake-TCP 与更新逻辑未改。
 - 当前只支持 Windows 10/11 x64。系统代理仅作用于当前用户及其遵循系统代理的应用；可选 TUN 接管全局 IPv4 路由与 DNS，但需要管理员并需避开其它代理/VPN。两者相互独立，切换连接方式前必须断开。Android 的应用层丢包/精确抖动/本地体验分仍没有可靠的上游 CLI 数据源，Windows 不伪造这些指标。
-- 官方 `tsubasa://` 导入支持 UDP、`faketcp`、`faketcp-auto`、`look=quic`、`look=tls`（仅 faketcp）和普通 TLS 混淆的单客户端直连节点；旧 `transport=tcp` 按 313.71 规则迁移为 UDP，旧 `tcp + look=tls` 升级为 `udp + look=quic`。需要 WinDivert 或 TUN 的连接会经管理员宿主启动；中继 `via`、纯 IPv6 内网地址和网络/广播地址仍会明确拒绝，`also=` 只校验不启用。官方节点在线握手和实际出口仍取决于节点凭据、服务器可达性和本机网络；自动化测试不会连接真实节点。
-- 链路遥测的字段边界：官方 313.71 `/status` 仍不提供顶层 `sent`、`RTTVar` 或逐路径 `rateBps`，且 `paths[]` 仅在 `paths > 1` 时返回；因此原始丢包在核心返回多路径统计时按 `loss`/`loss_in` 展示，单路径连接时原始丢包显示不可用。`loss_pct` 是核心的入向线路丢包估计，不是 FEC 后残余；`delivered`/`recovered` 只统计经链路 FEC 的数据报，313.71 的 TCP stream 层有自己的修复与重传且不通过 `/status` 暴露重建数，因此无数据报计数时桌面端显示 `—`，不推断或伪造流层补回。Android v1.0.17 的“应用层丢包”、精确 RTTVar 抖动和本地体验分来自它改过的内置 Go 桥接层，其中 `Sent` 是该仓库对 vendored 核心额外的改动，不是官方 CLI 的 `/status` 字段。Windows 版继续显示上游 `loss_pct`、数据报 `recovered` 计数和官方 `score`，另以本机采样计算“RTT 波动”；不把 Android 的“公网丢包”标签照搬过来，也不冒充其应用层丢包、精确抖动或本地评分。
+- 官方 `tsubasa://` 导入支持 UDP、`faketcp`、`faketcp-auto`、`look=quic`、`look=tls`（仅 faketcp）和普通 TLS 混淆的单客户端直连节点；旧 `transport=tcp` 按 314.75 规则迁移为 UDP，旧 `tcp + look=tls` 升级为 `udp + look=quic`。需要 WinDivert 或 TUN 的连接会经管理员宿主启动；中继 `via`、纯 IPv6 内网地址和网络/广播地址仍会明确拒绝，`also=` 只校验不启用。官方节点在线握手和实际出口仍取决于节点凭据、服务器可达性和本机网络；自动化测试不会连接真实节点。
+- 链路遥测的字段边界：官方 314.75 `/status` 仍不提供顶层 `sent`、`RTTVar` 或逐路径 `rateBps`，且 `paths[]` 仅在 `paths > 1` 时返回；因此原始丢包在核心返回多路径统计时按 `loss`/`loss_in` 展示，单路径连接时原始丢包显示不可用。`loss_pct` 是核心的入向线路丢包估计，不是 FEC 后残余；`delivered`/`recovered` 只统计经链路 FEC 的数据报，314.75 的 TCP stream 层有自己的修复与重传且不通过 `/status` 暴露重建数，因此无数据报计数时桌面端显示 `—`，不推断或伪造流层补回。Android v1.0.17 的“应用层丢包”、精确 RTTVar 抖动和本地体验分来自它改过的内置 Go 桥接层，其中 `Sent` 是该仓库对 vendored 核心额外的改动，不是官方 CLI 的 `/status` 字段。Windows 版继续显示上游 `loss_pct`、数据报 `recovered` 计数和官方 `score`，另以本机采样计算“RTT 波动”；不把 Android 的“公网丢包”标签照搬过来，也不冒充其应用层丢包、精确抖动或本地评分。
 - 本版本未做代码签名，Windows SmartScreen 可能提示未知发布者；可从正式签名构建分发。

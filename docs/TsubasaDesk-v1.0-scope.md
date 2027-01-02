@@ -1,9 +1,16 @@
 # Tsubasa Desk v1.0 系列升级范围与验收记录
 
-> 当前已发布版本：**v1.1.3**（黑白极简界面 + TUN 自动重连修复 + 新羽片图标 + 遥测口径修正，2026-12-31 发布）；上一发布版本：**v1.0.2**。数据源核对到 2026-12-30：官方 Yamabiko／tsubasa **v313.71**，Android 仓库 **v1.0.19**。
+> 当前已发布版本：**v1.1.4**（内置核心跟进到官方 Yamabiko 314.75，2027-01-02 发布）；上一发布版本：**v1.1.3**（2026-12-31）。数据源核对到 2027-01-02：官方 Yamabiko／tsubasa **v314.75**，Android 仓库 **v1.0.22**。
 > 本轮以 v0.10.0 为基础，继续使用官方 `yamabiko.exe` 和官方 Wintun，不重写传输协议。
 
 ## 已完成
+
+### v1.1.4 内置核心跟进到 Yamabiko 314.75
+
+- 官方 Yamabiko／tsubasa 于 2027-01-02 发布 **v314.75**。Windows 包 `yamabiko-314.75-windows-amd64.zip` 为 22,808,727 字节，SHA-256 `7a5b782190d986ff0327926aedd299719756c9d2d1ce0ce25b35536e96e31361`（与官方 `SHA256SUMS-314.75` 核对一致）；`yamabiko.exe` 为 19,905,536 字节，SHA-256 `022e7bd2dc24b80051c9ba87a4a74a359de65f4355a0bcdf91d9caf7eac4a94c`，`-version` 为 314.75。`wintun.dll`、`LICENSE`、`NOTICE`、`THIRD-PARTY-LICENSES.txt` 与旧包一致。
+- 更新 `third_party/yamabiko` 的运行时载荷/说明/示例和 `EngineCompatibility.BundledVersion=314.75`；App/Core/设置版本为 **1.1.4**。不引入官方 GUI/Flutter/Android 包；不启用上游 314 新增的广告过滤、Lanes、应用分流等未接入 UI 的功能，也不改 FEC/route/TUN/Fake-TCP 配置生成。
+- 验证：用户关闭 TUN 后 Release 自动化 **278 项通过**，Debug/Release 构建 **0 警告**。`EngineUpdateService` 对真实官方 Release 完成 `313.71 → 314.75` 的检查、下载、SHA-256/资产摘要/白名单载荷校验、激活、`-version` 复核与回滚；管理员宿主加载 314.75 启动/停止/重启成功，宿主退出后核心在约 1.5 秒内退出且 5 秒内无残留。隔离真实节点系统代理 UDP 约 642 ms `secured=true`、SOCKS5 CONNECT 成功并收到 HTTP 204，停止后运行目录为空。TUN 与 Fake-TCP 在本轮用真实 314.75 二进制通过 `-check` 覆盖，未重新做实网数据连接；此时系统代理指向 v2rayN，未改动它。
+- 激活验证时用户仍在 TUN 连接，首次测试因真实 TUN 适配器使 `Repair_service_cleans_runtime_artifacts_checks_ports_and_reports_dns` 多出一个 Warning（1→2）；用户断开后完整 278 项通过，属测试环境干扰，不是升级回归。部署状态见 HANDOFF。
 
 ### v1.1.3 遥测口径修正
 
@@ -61,7 +68,7 @@
 ## 字段与验证边界
 
 - 官方 CLI `/status` 仍不返回顶层 `sent`、`RTTVar` 或逐路径 `rateBps`。Android v1.0.17 的“应用层丢包”、精确抖动和本地体验分依赖其修改过的 Go 桥接层（`Stats.Sent` 等），Windows 不伪造这些指标；继续使用官方 `score`、入向线路估计 `loss_pct`、原始路径 `loss`/`loss_in` 和本机采样 RTT 波动。`delivered`/`recovered` 只统计数据报，TCP streams 的补回数不通过 `/status` 暴露；没有数据报计数时客户端显示 `—`，不把流层当作 0 补回。
-- 真实 313.71 核心已通过 `-check` 接受 TUN、普通 Fake-TCP、faketcp-auto+QUIC 的生成配置。宿主用真实 `TsubasaDesk.exe --engine-host` 启动/停止/重启真实核心（系统代理 + UDP，本地丢弃地址），验证后无残留 `yamabiko`。v1.0.0 验收时当前自动化会话权限缺少 Wintun 所需的 Windows 特权，实际 TUN 网卡创建在本地测试中失败并由宿主正常清理；真实 TUN 数据流量和 FakeTCP 驱动加载留给管理员 UAC 下的本机验收，需要人工逐项确认。
+- 真实 314.75 核心已通过 `-check` 接受 TUN、普通 Fake-TCP、faketcp-auto+QUIC 的生成配置。宿主用真实 `TsubasaDesk.exe --engine-host` 加载 314.75 完成启动/停止/重启，验证后无残留 `yamabiko`。v1.0.0 验收时当前自动化会话权限缺少 Wintun 所需的 Windows 特权，实际 TUN 网卡创建在本地测试中失败并由宿主正常清理；v1.1.1 已完成 TUN 实网验收，本轮未重跑其真实数据连接。
 - TUN 的真实路由/DNS/网卡清理和 FakeTCP 驱动安装是上游 Yamabiko/WinDivert 行为；客户端负责提权、配置、正常停止与失败清理。FakeTCP 已在 v1.0.1 和 v1.0.2 实网验证成功（v1.0.2 部署版以真实节点 `faketcp` + `look=tls` 握手 `secured=true`、SOCKS5 返回成功，WinDivert 服务由库加载后为 Healthy）；TUN 已在 v1.1.1 完成实网验证（真实节点、规则分流、稳定连接 60+ 秒、不再自触发重连）；对仍标为未验收的其他项目，不把“已接受配置”写成“实网通过”。
 
 ## 仍未实施

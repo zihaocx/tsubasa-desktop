@@ -19,7 +19,7 @@ public sealed record TelemetryTrackRow(
 
 /// <summary>
 /// Presentation state for the live telemetry page. It deliberately uses only
-/// fields returned by the official Yamabiko 313.71 /status endpoint, plus
+/// fields returned by the official Yamabiko 314.75 /status endpoint, plus
 /// local rate/variation calculations from the existing two-second samples.
 /// </summary>
 public sealed class TelemetryViewModel : INotifyPropertyChanged
@@ -126,7 +126,7 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Yamabiko 313.71's stats.delivered/recovered only count link-layer
+    /// Yamabiko 314.75's stats.delivered/recovered only count link-layer
     /// datagrams. Capable exits carry TCP as streams and repair those in a
     /// separate layer whose rebuilt counter is not part of /status; showing
     /// "0 包" for that traffic would be false precision.

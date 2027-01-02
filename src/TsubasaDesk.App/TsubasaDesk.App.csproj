@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>TsubasaDesk</AssemblyName>
     <RootNamespace>TsubasaDesk.App</RootNamespace>
-    <Version>1.1.3</Version>
+    <Version>1.1.4</Version>
     <Product>Tsubasa Desk</Product>
     <AssemblyTitle>Tsubasa Desk</AssemblyTitle>
     <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
